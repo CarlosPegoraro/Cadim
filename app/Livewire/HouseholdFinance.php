@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\TransactionOccurrence;
+use App\Services\RecurrenceService;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -189,6 +190,9 @@ class HouseholdFinance extends Component
                 if ($recurrence === 'monthly') {
                     $date->day(min((int) $this->day, $cursor->daysInMonth));
                 }
+                if ($date->lt($start) || $date->gt($limit)) {
+                    continue;
+                }
                 $cents = $this->decimalToCents($base['amount']) + ($i < $remainder ? 1 : 0);
                 TransactionOccurrence::firstOrCreate(
                     ['transaction_series_id' => $series->id, 'due_date' => $date->toDateString()],
@@ -240,9 +244,11 @@ class HouseholdFinance extends Component
 
             return;
         }
-        $user->transactions()->findOrFail($this->editingId)->update([
+        $item = $user->transactions()->with('series')->findOrFail($this->editingId);
+        $item->update([
             'description' => $this->description, 'amount' => $this->moneyToDecimal($this->amount), 'type' => $this->type,
-            'due_date' => $this->date, 'competence_month' => Carbon::parse($this->date)->startOfMonth(),
+            'due_date' => $this->date,
+            'competence_month' => $item->series?->recurrence === 'monthly' ? $item->competence_month : Carbon::parse($this->date)->startOfMonth(),
             'financial_account_id' => $this->accountId ?: null, 'category_id' => $this->categoryId ?: null, 'notes' => $this->notes ?: null,
         ]);
         $this->editingId = null;
@@ -275,6 +281,7 @@ class HouseholdFinance extends Component
         ]);
         $series = auth()->user()->transactionSeries()->findOrFail($this->editingSeriesId);
         DB::transaction(function () use ($series): void {
+            $series = $series->newQuery()->lockForUpdate()->findOrFail($series->id);
             $amount = $this->moneyToDecimal($this->amount);
             $typeChanged = $series->type !== $this->type;
             $series->update(['description' => $this->description, 'amount' => $amount, 'type' => $this->type] + ($typeChanged ? ['category_id' => null] : []) + ($series->recurrence === 'monthly' ? ['recurrence_day' => $this->day] : []));
@@ -285,9 +292,9 @@ class HouseholdFinance extends Component
                     $changes['category_id'] = null;
                 }
                 if ($series->recurrence === 'monthly') {
-                    $dueDate = $occurrence->due_date->copy()->startOfMonth()->day(min((int) $this->day, $occurrence->due_date->daysInMonth));
+                    $dueDate = ($series->credit_card_id ? $occurrence->due_date : $occurrence->competence_month)->copy()->startOfMonth();
+                    $dueDate->day(min((int) $this->day, $dueDate->daysInMonth));
                     $changes['due_date'] = $dueDate;
-                    $changes['competence_month'] = $dueDate->copy()->startOfMonth();
                 }
                 $occurrence->update($changes);
             }
@@ -305,41 +312,29 @@ class HouseholdFinance extends Component
         session()->flash('message', $series->recurrence === 'monthly' ? 'Recorrência desativada; histórico preservado.' : 'Parcelamento encerrado. Parcelas já pagas foram preservadas.');
     }
 
-    public function toggle(int $id): void
+    public function setPaymentStatus(int $id, bool $paid): void
     {
         $item = auth()->user()->transactions()->findOrFail($id);
-        $item->update(['status' => $item->status === 'settled' ? 'pending' : 'settled', 'settled_at' => $item->status === 'settled' ? null : now()->toDateString()]);
-        session()->flash('message', $item->status === 'settled' ? 'Pagamento desfeito.' : 'Pagamento confirmado.');
+        $item->newQuery()->whereKey($item->id)
+            ->where('status', $paid ? 'pending' : 'settled')
+            ->update(['status' => $paid ? 'settled' : 'pending', 'settled_at' => $paid ? now()->toDateString() : null]);
+        session()->flash('message', $paid ? 'Pagamento confirmado.' : 'Pagamento desfeito.');
     }
 
     public function delete(int $id): void
     {
         $item = auth()->user()->transactions()->with('series')->findOrFail($id);
-        if ($item->series?->recurrence === 'monthly') {
-            $item->update(['status' => 'canceled']);
-        } else {
-            $item->delete();
-        }
+        // Keep a canceled occurrence so the generator cannot recreate a deleted bill.
+        $item->update(['status' => 'canceled', 'settled_at' => null]);
         session()->flash('message', 'Lançamento excluído.');
     }
 
-    public function render()
+    public function render(RecurrenceService $recurrence)
     {
         $user = auth()->user();
         $start = Carbon::createFromFormat('Y-m', $this->month)->startOfMonth();
         foreach ($user->transactionSeries()->where('recurrence', 'monthly')->where('is_active', true)->get() as $recurring) {
-            $date = $start->copy()->day(min((int) ($recurring->recurrence_day ?: $recurring->starts_on->day), $start->daysInMonth));
-            if ($date->gte($recurring->starts_on) && (! $recurring->ends_on || $date->lte($recurring->ends_on))) {
-                $existing = TransactionOccurrence::query()->where('transaction_series_id', $recurring->id)->whereDate('due_date', $date)->exists();
-                if (! $existing) {
-                    TransactionOccurrence::create(
-                        ['transaction_series_id' => $recurring->id, 'due_date' => $date,
-                            'user_id' => $user->id, 'category_id' => $recurring->category_id, 'financial_account_id' => $recurring->financial_account_id,
-                            'type' => $recurring->type, 'amount' => $recurring->amount, 'description' => $recurring->description,
-                            'competence_month' => $date->copy()->startOfMonth(), 'status' => 'pending']
-                    );
-                }
-            }
+            $recurrence->materializeMonth($recurring, $start);
         }
         $items = $user->transactions()->with(['account', 'category', 'series'])->where('status', '!=', 'canceled')->whereBetween('due_date', [$start, $start->copy()->endOfMonth()])->get();
         $search = trim($this->search);

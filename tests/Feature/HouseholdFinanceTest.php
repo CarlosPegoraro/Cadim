@@ -28,10 +28,10 @@ it('confirms and reverses a payment with its effective date', function () {
         'due_date' => today(), 'competence_month' => today()->startOfMonth(), 'status' => 'pending',
     ]);
 
-    Livewire::actingAs($user)->test(HouseholdFinance::class)->call('toggle', $entry->id);
+    Livewire::actingAs($user)->test(HouseholdFinance::class)->call('setPaymentStatus', $entry->id, true);
     expect($entry->fresh()->status)->toBe('settled')->and($entry->fresh()->settled_at->toDateString())->toBe(today()->toDateString());
 
-    Livewire::actingAs($user)->test(HouseholdFinance::class)->call('toggle', $entry->id);
+    Livewire::actingAs($user)->test(HouseholdFinance::class)->call('setPaymentStatus', $entry->id, false);
     expect($entry->fresh()->status)->toBe('pending')->and($entry->fresh()->settled_at)->toBeNull();
 });
 
@@ -67,7 +67,7 @@ it('updates future recurring amounts without changing paid history and stops pro
         ->set('date', $today->copy()->startOfMonth()->toDateString())->set('day', (string) $day)->call('create')->assertHasNoErrors();
     $series = $user->transactionSeries()->firstOrFail();
     $current = $user->transactions()->whereDate('due_date', $today)->firstOrFail();
-    Livewire::actingAs($user)->test(HouseholdFinance::class)->call('toggle', $current->id);
+    Livewire::actingAs($user)->test(HouseholdFinance::class)->call('setPaymentStatus', $current->id, true);
 
     Livewire::actingAs($user)->test(HouseholdFinance::class)
         ->call('editFutureSeries', $series->id)->set('amount', '463,80')->call('saveFutureSeries')->assertHasNoErrors();

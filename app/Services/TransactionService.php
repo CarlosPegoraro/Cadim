@@ -40,14 +40,6 @@ class TransactionService
 
             $this->recurrence->materialize($series);
 
-            // Todo lançamento criado pelo usuário já representa uma movimentação realizada.
-            $series->occurrences()->get()->each(function (TransactionOccurrence $occurrence): void {
-                $occurrence->update([
-                    'status' => 'settled',
-                    'settled_at' => $occurrence->due_date,
-                ]);
-            });
-
             return $series;
         });
     }
@@ -94,11 +86,8 @@ class TransactionService
             : null;
 
         DB::transaction(function () use ($occurrence, $data) {
-            $occurrence->update($this->occurrenceAttributes($data) + [
-                // An individual edit must not be overwritten by its recurring series.
-                'transaction_series_id' => null,
-                'installment_number' => null,
-            ]);
+            // Keep its series identity so generation cannot recreate the edited occurrence.
+            $occurrence->update($this->occurrenceAttributes($data));
         });
     }
 
