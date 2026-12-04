@@ -90,3 +90,71 @@ it('totals credit card items as an invoice without creating another expense', fu
     expect($component->viewData('creditInvoices')[$card->id])->toBe(15075)
         ->and($user->transactions()->count())->toBe(2);
 });
+
+it('paginates monthly entries and resets the page when searching or changing months', function () {
+    $user = User::factory()->create();
+    foreach (range(1, 16) as $number) {
+        $user->transactions()->create([
+            'type' => 'expense', 'amount' => '10.00', 'description' => "Compra $number",
+            'due_date' => today(), 'competence_month' => today()->startOfMonth(), 'status' => 'pending',
+        ]);
+    }
+
+    $component = Livewire::actingAs($user)->test(HouseholdFinance::class);
+    expect($component->viewData('items')->total())->toBe(16)
+        ->and($component->viewData('items')->count())->toBe(15)
+        ->and($component->viewData('expense'))->toBe(16000);
+    $component->call('nextPage');
+    expect($component->viewData('items')->count())->toBe(1);
+    $component->set('search', 'Compra 16');
+    expect($component->viewData('items')->currentPage())->toBe(1)
+        ->and($component->viewData('items')->total())->toBe(1)
+        ->and($component->viewData('expense'))->toBe(16000);
+    $component->set('search', '')->call('nextPage')->call('moveMonth', 1);
+    expect($component->viewData('items')->currentPage())->toBe(1);
+    $component->call('moveMonth', -1)->call('nextPage')->set('month', today()->addMonthNoOverflow()->format('Y-m'));
+    expect($component->viewData('items')->currentPage())->toBe(1);
+});
+
+it('searches monthly titles and monetary formats while respecting ownership and month', function () {
+    $user = User::factory()->create();
+    $attributes = [
+        'type' => 'expense', 'amount' => '1234.56', 'description' => 'Compra especial',
+        'due_date' => today(), 'competence_month' => today()->startOfMonth(), 'status' => 'pending',
+    ];
+    $entry = $user->transactions()->create($attributes);
+    User::factory()->create()->transactions()->create($attributes);
+    $user->transactions()->create(array_replace($attributes, ['due_date' => today()->addMonthNoOverflow()]));
+    $user->transactions()->create(array_replace($attributes, ['status' => 'canceled']));
+    $component = Livewire::actingAs($user)->test(HouseholdFinance::class);
+    foreach (['ESPECIAL', '1234.56', '1234,56', '1.234,56', 'R$ 1.234,56'] as $search) {
+        $component->set('search', $search);
+        expect($component->viewData('items')->pluck('id')->all())->toBe([$entry->id]);
+    }
+    $component->set('search', 'inexistente')->assertSee('Nenhum lançamento encontrado');
+});
+
+it('orders ordinary entries before installments and recurring entries by registration date', function () {
+    $user = User::factory()->create();
+    $ids = [];
+    foreach (['monthly', 'installment', 'one_time'] as $recurrence) {
+        foreach ([1, 2] as $age) {
+            $registeredAt = now()->subDays($age);
+            $series = $user->transactionSeries()->create([
+                'type' => 'expense', 'amount' => '10.00', 'description' => "$recurrence $age",
+                'recurrence' => $recurrence, 'starts_on' => today()->startOfMonth(),
+                'is_active' => false, 'created_at' => $registeredAt,
+            ]);
+            $series->forceFill(['created_at' => $registeredAt])->save();
+            $entry = $user->transactions()->create([
+                'transaction_series_id' => $series->id, 'type' => 'expense', 'amount' => '10.00',
+                'description' => "$recurrence $age", 'due_date' => today()->startOfMonth()->addDays(3 - $age),
+                'competence_month' => today()->startOfMonth(), 'status' => 'pending',
+            ]);
+            $ids[$recurrence][] = $entry->id;
+        }
+    }
+    $component = Livewire::actingAs($user)->test(HouseholdFinance::class);
+    expect($component->viewData('items')->pluck('id')->all())
+        ->toBe([...$ids['one_time'], ...$ids['installment'], ...$ids['monthly']]);
+});

@@ -4,11 +4,17 @@ namespace App\Livewire;
 
 use App\Models\TransactionOccurrence;
 use Carbon\Carbon;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 class HouseholdFinance extends Component
 {
+    use WithPagination;
+
+    public string $search = '';
+
     public string $section = 'home';
 
     public string $month = '';
@@ -61,6 +67,17 @@ class HouseholdFinance extends Component
     public function moveMonth(int $offset): void
     {
         $this->month = Carbon::createFromFormat('Y-m', $this->month)->startOfMonth()->addMonthsNoOverflow($offset)->format('Y-m');
+        $this->resetPage();
+    }
+
+    public function updatedMonth(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->resetPage();
     }
 
     public function newForm(): void
@@ -324,7 +341,37 @@ class HouseholdFinance extends Component
                 }
             }
         }
-        $items = $user->transactions()->with(['account', 'category', 'series'])->where('status', '!=', 'canceled')->whereBetween('due_date', [$start, $start->copy()->endOfMonth()])->orderBy('due_date')->get();
+        $items = $user->transactions()->with(['account', 'category', 'series'])->where('status', '!=', 'canceled')->whereBetween('due_date', [$start, $start->copy()->endOfMonth()])->get();
+        $search = trim($this->search);
+        $filteredItems = $items->filter(function ($item) use ($search): bool {
+            if ($search === '' || mb_stripos($item->description, $search) !== false) {
+                return true;
+            }
+
+            $amountSearch = trim(str_ireplace('R$', '', $search));
+            if ($amountSearch === '') {
+                return false;
+            }
+
+            return str_contains($item->amount, $amountSearch)
+                || str_contains(number_format((float) $item->amount, 2, ',', '.'), $amountSearch)
+                || str_contains(number_format((float) $item->amount, 2, ',', ''), $amountSearch);
+        })->sort(function ($a, $b): int {
+            $priority = fn ($item): int => match ($item->series?->recurrence) {
+                'monthly' => 2, 'installment' => 1, default => 0,
+            };
+
+            return ($priority($a) <=> $priority($b))
+                ?: (($b->series->created_at ?? $b->created_at) <=> ($a->series->created_at ?? $a->created_at))
+                ?: (($b->transaction_series_id ?? $b->id) <=> ($a->transaction_series_id ?? $a->id))
+                ?: ($b->id <=> $a->id);
+        })->values();
+        $perPage = 15;
+        $page = max(1, min((int) $this->getPage(), (int) ceil($filteredItems->count() / $perPage)));
+        if ($page !== (int) $this->getPage()) {
+            $this->setPage($page);
+        }
+        $paginatedItems = new LengthAwarePaginator($filteredItems->forPage($page, $perPage), $filteredItems->count(), $perPage, $page);
         $creditInvoices = $user->accounts()->where('type', 'credit')->get()->mapWithKeys(function ($account) use ($start): array {
             $cents = $account->transactions()->where('type', 'expense')->where('status', '!=', 'canceled')->whereBetween('due_date', [$start, $start->copy()->endOfMonth()])->get()->sum(fn ($item) => $this->decimalToCents($item->amount));
 
@@ -342,7 +389,7 @@ class HouseholdFinance extends Component
         $series = $query->get();
 
         return view('livewire.household-finance', [
-            'items' => $items, 'accounts' => $user->accounts()->where('is_archived', false)->orderBy('name')->get(),
+            'items' => $paginatedItems, 'accounts' => $user->accounts()->where('is_archived', false)->orderBy('name')->get(),
             'categories' => $user->categories()->where('is_archived', false)->orderBy('name')->get(), 'series' => $series,
             'creditInvoices' => $creditInvoices,
             'income' => $income, 'expense' => $expense, 'balance' => $income - $expense,

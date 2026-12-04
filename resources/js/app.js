@@ -6,11 +6,13 @@ const updateThemeToggle = () => {
         button.setAttribute('aria-pressed', dark ? 'true' : 'false');
         button.setAttribute('aria-label', dark ? 'Ativar modo claro' : 'Ativar modo escuro');
         button.querySelector('[data-theme-icon]')?.replaceChildren(document.createTextNode(dark ? '☀' : '☾'));
+        button.querySelector('[data-theme-label]')?.replaceChildren(document.createTextNode(dark ? 'Modo escuro' : 'Modo claro'));
     });
 };
 
 const applySavedTheme = () => {
-    const savedTheme = localStorage.getItem('theme');
+    let savedTheme = document.documentElement.dataset.theme;
+    try { savedTheme = localStorage.getItem('theme'); } catch {}
     document.documentElement.dataset.theme = savedTheme === 'dark' ? 'dark' : 'light';
 };
 
@@ -21,7 +23,7 @@ document.addEventListener('click', (event) => {
 
     const dark = document.documentElement.dataset.theme === 'dark';
     document.documentElement.dataset.theme = dark ? 'light' : 'dark';
-    localStorage.setItem('theme', dark ? 'light' : 'dark');
+    try { localStorage.setItem('theme', dark ? 'light' : 'dark'); } catch {}
     updateThemeToggle();
 });
 
