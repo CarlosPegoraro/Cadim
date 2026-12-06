@@ -40,24 +40,30 @@
             <div class="border-b border-slate-100 px-5 py-3">
                 <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
                     <input type="checkbox" wire:model.live="onlyDuplicates" class="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600">
-                    Somente possíveis duplicatas
+                    Somente possíveis duplicatas e parcelas inválidas
                 </label>
                 @if($onlyDuplicates)
-                    <p class="mt-2 text-xs text-slate-500">Compara descrição (ignorando maiúsculas e espaços nas pontas), valor, tipo, data e conta/cartão no mês selecionado. Cancelados ficam de fora. Confira cada grupo antes de excluir; os totais acima continuam sendo do mês inteiro.</p>
+                    <p class="mt-2 text-xs text-slate-500">Mostra lançamentos iguais, repetições da mesma recorrência na competência mensal, parcelas repetidas e parcelas fora do total contratado, mesmo com datas diferentes. Pode incluir o original e as cópias: confira antes de excluir. Cancelados ficam de fora; os totais acima continuam sendo do mês inteiro.</p>
                 @endif
             </div>
             <div class="divide-y divide-slate-100">
                 @forelse($items as $item)
-                    <article wire:key="month-item-{{ $item->id }}" class="flex items-center gap-3 px-4 py-4 sm:px-5">
+                    <article wire:key="month-item-{{ $item->id }}" class="flex {{ $onlyDuplicates ? 'flex-wrap' : '' }} items-center gap-3 px-4 py-4 sm:px-5">
                         <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full {{ $item->type === 'income' ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700' }}">{{ $item->type === 'income' ? '↙' : '↗' }}</div>
-                        <div class="min-w-0 flex-1"><div class="truncate text-sm font-medium text-slate-800">{{ $item->description }} @if($item->installment_number)<span class="ml-1 text-xs text-slate-400">{{ $item->installment_number }}/{{ $item->series?->installments }}</span>@endif</div><div class="mt-1 text-xs text-slate-500">{{ $item->due_date->format('d/m/Y') }}@if($item->account) · {{ $item->account->name }}@endif</div></div>
+                        <div class="min-w-0 flex-1"><div class="truncate text-sm font-medium text-slate-800">{{ $item->description }} @if($item->installment_number)<span class="ml-1 text-xs text-slate-400">{{ $item->installment_number }}/{{ $item->series?->installments }}</span>@endif</div><div class="mt-1 text-xs text-slate-500">{{ $item->due_date->format('d/m/Y') }}@if($item->account) · {{ $item->account->name }}@endif</div>
+                        </div>
                         <div class="text-right"><div class="text-sm font-semibold {{ $item->type === 'income' ? 'text-emerald-700' : 'text-slate-800' }}">{{ $money($toCents($item->amount)) }}</div><div class="mt-1 text-xs {{ $item->status === 'settled' ? 'text-emerald-700' : ($item->due_date->lt(today()) ? 'text-rose-600' : 'text-amber-700') }}">{{ $item->status === 'settled' ? ($item->type === 'income' ? 'Recebido' : 'Pago') : ($item->due_date->lt(today()) ? 'Atrasado' : 'Pendente') }}</div></div>
-                        @if($onlyDuplicates)<div class="text-xs text-amber-700"><span class="font-semibold">{{ $duplicateCounts[$item->id] }} semelhantes</span><span class="mt-1 block text-slate-500">#{{ $item->id }}</span></div>@endif
                         <button wire:click="editOccurrence({{ $item->id }})" class="ml-1 rounded-lg border border-slate-200 px-2.5 py-2 text-xs text-slate-600 hover:bg-slate-50" aria-label="Editar">✎</button>
                         <button type="button" wire:click="setPaymentStatus({{ $item->id }}, {{ $item->status === 'settled' ? 'false' : 'true' }})" wire:loading.attr="disabled" wire:target="setPaymentStatus" aria-label="{{ $item->status === 'settled' ? 'Desfazer pagamento' : 'Confirmar pagamento' }}" class="rounded-lg border border-slate-200 px-2.5 py-2 text-xs text-slate-600 hover:bg-slate-50" title="{{ $item->status === 'settled' ? 'Desfazer' : 'Confirmar' }}">{{ $item->status === 'settled' ? '↶' : '✓' }}</button>
                         <button wire:click="delete({{ $item->id }})" wire:confirm="Excluir este lançamento?" class="rounded-lg px-2 py-2 text-xs text-slate-400 hover:text-rose-600" aria-label="Excluir">×</button>
+                        @if($onlyDuplicates)
+                            <div class="flex basis-full flex-wrap items-center gap-1 text-xs">
+                                @foreach($reviewIssues[$item->id]['reasons'] as $reason)<span class="rounded bg-amber-50 px-2 py-1 text-amber-800">{{ $reason }}</span>@endforeach
+                                <span class="text-slate-500">#{{ $item->id }}</span>
+                            </div>
+                        @endif
                     </article>
-                @empty <div class="px-5 py-14 text-center"><div class="text-3xl">☀</div><p class="mt-3 font-medium text-slate-700">{{ $onlyDuplicates ? 'Nenhuma possível duplicata encontrada' : (trim($search) !== '' || $paymentStatus !== '' ? 'Nenhum lançamento encontrado' : 'Seu mês está livre por enquanto') }}</p><p class="mt-1 text-sm text-slate-400">{{ $onlyDuplicates ? 'Confira o mês selecionado ou ajuste os demais filtros.' : (trim($search) !== '' || $paymentStatus !== '' ? 'Tente outro título, valor ou filtro de pagamento.' : 'Adicione um lançamento ou crie uma conta recorrente.') }}</p></div> @endforelse
+                @empty <div class="px-5 py-14 text-center"><div class="text-3xl">☀</div><p class="mt-3 font-medium text-slate-700">{{ $onlyDuplicates ? 'Nenhuma duplicata ou parcela inválida encontrada' : (trim($search) !== '' || $paymentStatus !== '' ? 'Nenhum lançamento encontrado' : 'Seu mês está livre por enquanto') }}</p><p class="mt-1 text-sm text-slate-400">{{ $onlyDuplicates ? 'Confira o mês selecionado ou ajuste os demais filtros.' : (trim($search) !== '' || $paymentStatus !== '' ? 'Tente outro título, valor ou filtro de pagamento.' : 'Adicione um lançamento ou crie uma conta recorrente.') }}</p></div> @endforelse
             </div>
             @if($items->hasPages())
                 <nav aria-label="Paginação dos lançamentos do mês" class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">

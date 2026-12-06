@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\TransactionOccurrence;
 use App\Services\RecurrenceService;
+use App\Services\TransactionReviewService;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -343,7 +344,7 @@ class HouseholdFinance extends Component
         session()->flash('message', 'Lançamento excluído.');
     }
 
-    public function render(RecurrenceService $recurrence)
+    public function render(RecurrenceService $recurrence, TransactionReviewService $review)
     {
         $user = auth()->user();
         $start = Carbon::createFromFormat('Y-m', $this->month)->startOfMonth();
@@ -351,13 +352,10 @@ class HouseholdFinance extends Component
             $recurrence->materializeMonth($recurring, $start);
         }
         $items = $user->transactions()->with(['account', 'category', 'series'])->where('status', '!=', 'canceled')->whereBetween('due_date', [$start, $start->copy()->endOfMonth()])->get();
-        $duplicateGroups = $items->groupBy(fn ($item) => $this->duplicateKey($item))
-            ->filter(fn ($group) => $group->count() > 1);
-        $duplicateCounts = $items->filter(fn ($item) => $duplicateGroups->has($this->duplicateKey($item)))
-            ->mapWithKeys(fn ($item) => [$item->id => $duplicateGroups->get($this->duplicateKey($item))->count()]);
+        $reviewIssues = $review->issues($items);
         $search = trim($this->search);
-        $filteredItems = $items->filter(function ($item) use ($search, $duplicateCounts): bool {
-            if ($this->onlyDuplicates && ! $duplicateCounts->has($item->id)) {
+        $filteredItems = $items->filter(function ($item) use ($search, $reviewIssues): bool {
+            if ($this->onlyDuplicates && ! $reviewIssues->has($item->id)) {
                 return false;
             }
             if (in_array($this->paymentStatus, ['pending', 'settled'], true) && $item->status !== $this->paymentStatus) {
@@ -375,9 +373,9 @@ class HouseholdFinance extends Component
             return str_contains($item->amount, $amountSearch)
                 || str_contains(number_format((float) $item->amount, 2, ',', '.'), $amountSearch)
                 || str_contains(number_format((float) $item->amount, 2, ',', ''), $amountSearch);
-        })->sort(function ($a, $b): int {
+        })->sort(function ($a, $b) use ($reviewIssues): int {
             if ($this->onlyDuplicates) {
-                return strcmp($this->duplicateKey($a), $this->duplicateKey($b)) ?: ($a->id <=> $b->id);
+                return strcmp($reviewIssues->get($a->id)['sortKey'], $reviewIssues->get($b->id)['sortKey']) ?: ($a->id <=> $b->id);
             }
             $priority = fn ($item): int => match ($item->series?->recurrence) {
                 'monthly' => 2, 'installment' => 1, default => 0,
@@ -411,7 +409,7 @@ class HouseholdFinance extends Component
         $series = $query->get();
 
         return view('livewire.household-finance', [
-            'duplicateCounts' => $duplicateCounts,
+            'reviewIssues' => $reviewIssues,
             'items' => $paginatedItems, 'accounts' => $user->accounts()->where('is_archived', false)->orderBy('name')->get(),
             'categories' => $user->categories()->where('is_archived', false)->orderBy('name')->get(), 'series' => $series,
             'creditInvoices' => $creditInvoices,
@@ -420,14 +418,6 @@ class HouseholdFinance extends Component
             'overdue' => $items->where('type', 'expense')->where('status', 'pending')->filter(fn ($i) => $i->due_date->lt(today()))->count(),
             'monthLabel' => $start->locale('pt_BR')->translatedFormat('F Y'),
         ])->layout('layouts.app');
-    }
-
-    private function duplicateKey(TransactionOccurrence $item): string
-    {
-        return json_encode([
-            mb_strtolower(trim($item->description)), $item->amount, $item->type,
-            $item->due_date->toDateString(), $item->financial_account_id, $item->credit_card_id,
-        ], JSON_THROW_ON_ERROR);
     }
 
     private function moneyToDecimal(string $value): string
