@@ -158,3 +158,32 @@ it('orders ordinary entries before installments and recurring entries by registr
     expect($component->viewData('items')->pluck('id')->all())
         ->toBe([...$ids['one_time'], ...$ids['installment'], ...$ids['monthly']]);
 });
+
+it('combines payment and search filters, resets pagination and updates results after payment', function () {
+    $user = User::factory()->create();
+    foreach (range(1, 17) as $number) {
+        $user->transactions()->create([
+            'type' => 'expense', 'amount' => '10.00', 'description' => "Compra $number",
+            'due_date' => today(), 'competence_month' => today()->startOfMonth(),
+            'status' => $number === 17 ? 'settled' : 'pending',
+        ]);
+    }
+    $paid = $user->transactions()->where('status', 'settled')->firstOrFail();
+    $component = Livewire::actingAs($user)->test(HouseholdFinance::class)->call('nextPage')
+        ->set('paymentStatus', 'settled');
+    expect($component->viewData('items')->currentPage())->toBe(1)
+        ->and($component->viewData('items')->pluck('id')->all())->toBe([$paid->id])
+        ->and($component->viewData('expense'))->toBe(17000);
+    $component->set('paymentStatus', 'pending')->set('search', 'Compra 17')
+        ->assertSee('Nenhum lançamento encontrado');
+    expect($component->viewData('items')->total())->toBe(0);
+    $component->set('search', 'Compra 1');
+    expect($component->viewData('items')->total())->toBe(8);
+    $component->set('paymentStatus', 'settled')->set('search', '')
+        ->call('setPaymentStatus', $paid->id, false);
+    expect($component->viewData('items')->total())->toBe(0);
+    $component->set('paymentStatus', 'pending');
+    expect($component->viewData('items')->total())->toBe(17);
+    $component->set('paymentStatus', '');
+    expect($component->viewData('items')->total())->toBe(17);
+});
