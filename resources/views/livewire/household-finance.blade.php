@@ -23,6 +23,12 @@
             @endforeach
         </div>
         @if($overdue)<p class="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ $overdue }} {{ $overdue === 1 ? 'despesa vencida' : 'despesas vencidas' }} aguardando pagamento.</p>@endif
+        @if($section === 'home')
+            <div class="mt-5 grid gap-4 xl:grid-cols-2">
+                <x-expense-pie chart-id="account-spending" title="Gastos por conta e cartão" description="Distribuição das despesas pagas e pendentes do mês por conta ou cartão." :segments="$expenseCharts['accounts']" />
+                <x-expense-pie chart-id="category-spending" title="Despesas por categoria" description="Veja quais tipos de despesa mais pesam no mês, incluindo pagos e pendentes." :segments="$expenseCharts['categories']" />
+            </div>
+        @endif
         <section class="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4"><h2 class="font-semibold">Lançamentos do mês</h2><span class="text-xs text-slate-400" role="status">{{ $items->total() }} itens</span></div>
             <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-end">

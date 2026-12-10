@@ -7,6 +7,7 @@ use App\Services\RecurrenceService;
 use App\Services\TransactionReviewService;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -357,7 +358,7 @@ class HouseholdFinance extends Component
         foreach ($user->transactionSeries()->where('recurrence', 'monthly')->where('is_active', true)->get() as $recurring) {
             $recurrence->materializeMonth($recurring, $start);
         }
-        $items = $user->transactions()->with(['account', 'category', 'series'])->where('status', '!=', 'canceled')->whereBetween('due_date', [$start, $start->copy()->endOfMonth()])->get();
+        $items = $user->transactions()->with(['account', 'creditCard', 'category', 'series'])->where('status', '!=', 'canceled')->whereBetween('due_date', [$start, $start->copy()->endOfMonth()])->get();
         $reviewIssues = $review->issues($items);
         $search = trim($this->search);
         $filteredItems = $items->filter(function ($item) use ($search, $reviewIssues): bool {
@@ -415,6 +416,7 @@ class HouseholdFinance extends Component
         $series = $query->get();
 
         return view('livewire.household-finance', [
+            'expenseCharts' => $this->section === 'home' ? $this->expenseCharts($items) : [],
             'reviewIssues' => $reviewIssues,
             'items' => $paginatedItems, 'accounts' => $user->accounts()->where('is_archived', false)->orderBy('name')->get(),
             'categories' => $user->categories()->where('type', $this->type)->where('is_archived', false)->orderBy('name')->get(), 'series' => $series,
@@ -424,6 +426,36 @@ class HouseholdFinance extends Component
             'overdue' => $items->where('type', 'expense')->where('status', 'pending')->filter(fn ($i) => $i->due_date->lt(today()))->count(),
             'monthLabel' => $start->locale('pt_BR')->translatedFormat('F Y'),
         ])->layout('layouts.app');
+    }
+
+    private function expenseCharts(Collection $items): array
+    {
+        $groups = ['accounts' => [], 'categories' => []];
+        $palette = ['#059669', '#2563eb', '#f59e0b', '#8b5cf6', '#e11d48', '#0891b2', '#ea580c', '#4f46e5', '#65a30d', '#d946ef', '#0d9488', '#64748b'];
+
+        foreach ($items->where('type', 'expense') as $item) {
+            $cents = $this->decimalToCents($item->amount);
+            if ($cents <= 0) {
+                continue;
+            }
+
+            $source = $item->creditCard ?? $item->account;
+            $sourceKey = $item->creditCard ? 'card-'.$item->credit_card_id : 'account-'.($item->financial_account_id ?? 'none');
+            $categoryKey = 'category-'.($item->category_id ?? 'none');
+
+            foreach ([
+                'accounts' => [$sourceKey, $source->name ?? 'Sem conta ou cartão', $source?->id],
+                'categories' => [$categoryKey, $item->category->name ?? 'Sem categoria', $item->category_id],
+            ] as $chart => [$key, $label, $id]) {
+                $groups[$chart][$key] ??= [
+                    'key' => $key, 'label' => $label, 'value' => 0,
+                    'color' => $id === null ? '#94a3b8' : $palette[$id % count($palette)],
+                ];
+                $groups[$chart][$key]['value'] += $cents;
+            }
+        }
+
+        return array_map(fn (array $segments): array => collect($segments)->sortByDesc('value')->values()->all(), $groups);
     }
 
     private function moneyToDecimal(string $value): string
