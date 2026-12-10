@@ -12,6 +12,9 @@ class CategorySeeder extends Seeder
      */
     private const DEFAULT_CATEGORIES = [
         ['name' => 'Salário', 'type' => 'income', 'color' => 'emerald'],
+        ['name' => 'Dividendos', 'type' => 'income', 'color' => 'green'],
+        ['name' => 'Aluguéis', 'type' => 'income', 'color' => 'amber'],
+        ['name' => 'Rendimentos', 'type' => 'income', 'color' => 'blue'],
         ['name' => 'Serviços', 'type' => 'income', 'color' => 'sky'],
         ['name' => 'Vendas', 'type' => 'income', 'color' => 'violet'],
         ['name' => 'Outros', 'type' => 'income', 'color' => 'teal'],

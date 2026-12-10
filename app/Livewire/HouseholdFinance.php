@@ -96,6 +96,12 @@ class HouseholdFinance extends Component
         $this->resetPage();
     }
 
+    public function updatedType(): void
+    {
+        $this->categoryId = '';
+        $this->resetValidation('categoryId');
+    }
+
     public function newForm(): void
     {
         $this->reset('editingId', 'editingSeriesId', 'description', 'amount', 'accountId', 'categoryId', 'notes', 'total', 'endDate');
@@ -164,7 +170,7 @@ class HouseholdFinance extends Component
 
             return;
         }
-        if ($this->categoryId !== '' && ! $user->categories()->whereKey($this->categoryId)->where('type', $this->type)->exists()) {
+        if ($this->categoryId !== '' && ! $user->categories()->whereKey($this->categoryId)->where('type', $this->type)->where('is_archived', false)->exists()) {
             $this->addError('categoryId', 'Selecione uma categoria válida.');
 
             return;
@@ -254,7 +260,7 @@ class HouseholdFinance extends Component
 
             return;
         }
-        if ($this->categoryId !== '' && ! $user->categories()->whereKey($this->categoryId)->where('type', $this->type)->exists()) {
+        if ($this->categoryId !== '' && ! $user->categories()->whereKey($this->categoryId)->where('type', $this->type)->where('is_archived', false)->exists()) {
             $this->addError('categoryId', 'Selecione uma categoria válida.');
 
             return;
@@ -411,7 +417,7 @@ class HouseholdFinance extends Component
         return view('livewire.household-finance', [
             'reviewIssues' => $reviewIssues,
             'items' => $paginatedItems, 'accounts' => $user->accounts()->where('is_archived', false)->orderBy('name')->get(),
-            'categories' => $user->categories()->where('is_archived', false)->orderBy('name')->get(), 'series' => $series,
+            'categories' => $user->categories()->where('type', $this->type)->where('is_archived', false)->orderBy('name')->get(), 'series' => $series,
             'creditInvoices' => $creditInvoices,
             'income' => $income, 'expense' => $expense, 'balance' => $income - $expense,
             'pending' => $items->where('type', 'expense')->where('status', 'pending')->sum(fn ($i) => $this->decimalToCents($i->amount)),
