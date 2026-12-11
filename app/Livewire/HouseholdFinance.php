@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\TransactionOccurrence;
+use App\Services\CardBillingCycle;
 use App\Services\RecurrenceService;
 use App\Services\TransactionReviewService;
 use Carbon\Carbon;
@@ -60,6 +61,10 @@ class HouseholdFinance extends Component
 
     public string $closingDay = '';
 
+    public ?int $editingAccountId = null;
+
+    public bool $billingCycleEnabled = false;
+
     public ?int $editingId = null;
 
     public ?int $editingSeriesId = null;
@@ -105,7 +110,7 @@ class HouseholdFinance extends Component
 
     public function newForm(): void
     {
-        $this->reset('editingId', 'editingSeriesId', 'description', 'amount', 'accountId', 'categoryId', 'notes', 'total', 'endDate');
+        $this->reset('accountType', 'editingAccountId', 'billingCycleEnabled', 'accountName', 'institution', 'dueDay', 'closingDay', 'editingId', 'editingSeriesId', 'description', 'amount', 'accountId', 'categoryId', 'notes', 'total', 'endDate');
         $this->type = 'expense';
         $this->date = now()->toDateString();
         $this->showForm = true;
@@ -114,18 +119,45 @@ class HouseholdFinance extends Component
     public function closeForm(): void
     {
         $this->showForm = false;
-        $this->reset('editingId', 'editingSeriesId');
+        $this->reset('editingId', 'editingSeriesId', 'editingAccountId');
         $this->resetValidation();
+    }
+
+    public function editAccount(int $id): void
+    {
+        $account = auth()->user()->accounts()->findOrFail($id);
+        $this->resetValidation();
+        $this->reset('editingId', 'editingSeriesId');
+        $this->editingAccountId = $account->id;
+        $this->accountName = $account->name;
+        $this->accountType = $account->type;
+        $this->institution = $account->institution ?? '';
+        $this->dueDay = (string) ($account->due_day ?? '');
+        $this->closingDay = (string) ($account->closing_day ?? '');
+        $this->billingCycleEnabled = (bool) $account->billing_cycle_enabled;
+        $this->showForm = true;
     }
 
     public function create(): void
     {
         if ($this->section === 'accounts') {
-            $this->validate(['accountName' => ['required', 'string', 'max:80'], 'accountType' => ['required', 'in:checking,credit,cash'], 'institution' => ['nullable', 'string', 'max:80'], 'dueDay' => ['nullable', 'integer', 'between:1,31'], 'closingDay' => ['nullable', 'integer', 'between:1,31']]);
-            auth()->user()->accounts()->create(['name' => $this->accountName, 'type' => $this->accountType, 'institution' => $this->institution ?: null, 'due_day' => $this->dueDay ?: null, 'closing_day' => $this->closingDay ?: null]);
-            $this->reset('accountName', 'institution', 'dueDay', 'closingDay');
+            $account = $this->editingAccountId ? auth()->user()->accounts()->findOrFail($this->editingAccountId) : null;
+            $enabled = $account ? $this->billingCycleEnabled : ($this->billingCycleEnabled || $this->dueDay !== '' || $this->closingDay !== '' || $this->accountType === 'credit');
+            $this->validate(['accountName' => ['required', 'string', 'max:80'], 'accountType' => ['required', 'in:checking,credit,cash,investments,savings'], 'institution' => ['nullable', 'string', 'max:80'], 'dueDay' => [$enabled ? 'required' : 'nullable', 'integer', 'between:1,31'], 'closingDay' => [$enabled ? 'required' : 'nullable', 'integer', 'between:1,31']]);
+            if ($account && $this->accountType !== $account->type && ($account->transactions()->exists() || $account->outgoingTransfers()->exists() || $account->incomingTransfers()->exists() || auth()->user()->transactionSeries()->where('financial_account_id', $account->id)->exists())) {
+                $this->addError('accountType', 'Esta conta possui histórico. Mantenha o tipo e crie outra conta se necessário.');
+
+                return;
+            }
+            $attributes = ['name' => $this->accountName, 'type' => $this->accountType, 'institution' => $this->institution ?: null, 'due_day' => $this->dueDay ?: null, 'closing_day' => $this->closingDay ?: null, 'billing_cycle_enabled' => $enabled];
+            if ($account) {
+                $account->update($attributes);
+            } else {
+                auth()->user()->accounts()->create($attributes);
+            }
+            $this->reset('accountName', 'institution', 'dueDay', 'closingDay', 'editingAccountId', 'billingCycleEnabled');
             $this->showForm = false;
-            session()->flash('message', 'Conta adicionada.');
+            session()->flash('message', $account ? 'Conta atualizada. Lançamentos existentes foram preservados.' : 'Conta adicionada.');
 
             return;
         }
@@ -181,10 +213,12 @@ class HouseholdFinance extends Component
             $recurrence = match ($this->section) {
                 'recurring' => 'monthly', 'installments' => 'installment', default => 'one_time'
             };
+            $account = $user->accounts()->find($this->accountId);
+            $usesCycle = $this->type === 'expense' && $account?->billing_cycle_enabled;
             $base = [
                 'type' => $this->type, 'amount' => $this->moneyToDecimal($this->amount), 'description' => $this->description,
                 'category_id' => $this->categoryId ?: null, 'financial_account_id' => $this->accountId ?: null,
-                'recurrence' => $recurrence, 'starts_on' => $this->date,
+                'recurrence' => $recurrence, 'starts_on' => $this->date, 'purchase_date' => $usesCycle ? $this->date : null,
                 'recurrence_day' => $recurrence === 'monthly' ? (int) $this->day : null,
                 'ends_on' => $this->endDate ?: null, 'installments' => null, 'is_active' => true,
             ];
@@ -216,11 +250,15 @@ class HouseholdFinance extends Component
                     continue;
                 }
                 $cents = $this->decimalToCents($base['amount']) + ($i < $remainder ? 1 : 0);
+                $purchaseDate = $date->copy();
+                if ($usesCycle) {
+                    $date = app(CardBillingCycle::class)->dueDate($account, $purchaseDate);
+                }
                 TransactionOccurrence::firstOrCreate(
                     ['transaction_series_id' => $series->id, 'due_date' => $date->toDateString()],
                     ['user_id' => $user->id, 'category_id' => $base['category_id'], 'financial_account_id' => $base['financial_account_id'], 'type' => $this->type,
                         'amount' => $this->centsToDecimal($cents), 'description' => $this->description, 'notes' => $this->notes ?: null,
-                        'due_date' => $date, 'competence_month' => $date->copy()->startOfMonth(), 'status' => 'pending', 'installment_number' => $recurrence === 'installment' ? $i + 1 : null]
+                        'purchase_date' => $usesCycle ? $purchaseDate : null, 'due_date' => $date, 'competence_month' => $date->copy()->startOfMonth(), 'status' => 'pending', 'installment_number' => $recurrence === 'installment' ? $i + 1 : null]
                 );
             }
         });
@@ -399,7 +437,7 @@ class HouseholdFinance extends Component
             $this->setPage($page);
         }
         $paginatedItems = new LengthAwarePaginator($filteredItems->forPage($page, $perPage), $filteredItems->count(), $perPage, $page);
-        $creditInvoices = $user->accounts()->where('type', 'credit')->get()->mapWithKeys(function ($account) use ($start): array {
+        $creditInvoices = $user->accounts()->get()->mapWithKeys(function ($account) use ($start): array {
             $cents = $account->transactions()->where('type', 'expense')->where('status', '!=', 'canceled')->whereBetween('due_date', [$start, $start->copy()->endOfMonth()])->get()->sum(fn ($item) => $this->decimalToCents($item->amount));
 
             return [$account->id => $cents];
@@ -415,7 +453,15 @@ class HouseholdFinance extends Component
         }
         $series = $query->get();
 
+        $previous = $user->transactions()->where('status', '!=', 'canceled')
+            ->whereBetween('due_date', [$start->copy()->subMonth()->startOfMonth(), $start->copy()->subMonth()->endOfMonth()])->get();
+        $previousBalance = $previous->sum(fn ($item) => ($item->type === 'income' ? 1 : -1) * $this->decimalToCents($item->amount));
+        $incomeSegments = $items->where('type', 'income')->groupBy(fn ($item) => $item->category?->name ?? 'Sem categoria')
+            ->map(fn ($group, $label) => ['key' => $label, 'label' => $label, 'value' => $group->sum(fn ($item) => $this->decimalToCents($item->amount)), 'color' => ['#45E3C3', '#FFAA83', '#FFD56B', '#80B8FF'][abs(crc32($label)) % 4]])->filter(fn ($segment) => $segment['value'] > 0)->values()->all();
+
         return view('livewire.household-finance', [
+            'balanceDifference' => $income - $expense - $previousBalance,
+            'incomeSegments' => $incomeSegments,
             'expenseCharts' => $this->section === 'home' ? $this->expenseCharts($items) : [],
             'reviewIssues' => $reviewIssues,
             'items' => $paginatedItems, 'accounts' => $user->accounts()->where('is_archived', false)->orderBy('name')->get(),
@@ -431,7 +477,7 @@ class HouseholdFinance extends Component
     private function expenseCharts(Collection $items): array
     {
         $groups = ['accounts' => [], 'categories' => []];
-        $palette = ['#059669', '#2563eb', '#f59e0b', '#8b5cf6', '#e11d48', '#0891b2', '#ea580c', '#4f46e5', '#65a30d', '#d946ef', '#0d9488', '#64748b'];
+        $palette = ['#45E3C3', '#FFAA83', '#FFD56B', '#80B8FF', '#79EACF', '#FFC2A6', '#FFE49B', '#AACFFF', '#29BDA3', '#E59070', '#DBB34E', '#6596D9'];
 
         foreach ($items->where('type', 'expense') as $item) {
             $cents = $this->decimalToCents($item->amount);

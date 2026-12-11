@@ -24,7 +24,7 @@ it('groups the entire month by category and payment source with exact monetary t
     User::factory()->create()->transactions()->create($base);
 
     $component = Livewire::actingAs($user)->test(HouseholdFinance::class)
-        ->set('month', '2026-12')->assertSee('Gastos por conta e cartão')->assertSee('Despesas por categoria');
+        ->set('month', '2026-12')->assertSee('Distribuição de gastos')->assertSee('Distribuição de receitas');
     $charts = $component->viewData('expenseCharts');
     expect(array_column($charts['accounts'], 'value', 'label'))->toBe([
         'Conta principal' => 16016, 'Cartão antigo' => 3003, 'Cartão da casa' => 2002, 'Sem conta ou cartão' => 1,
@@ -46,7 +46,7 @@ it('renders empty charts and updates them when expenses are created or canceled'
     $component->call('newForm')->set('description', 'Compra sem vínculo')->set('amount', '25,50')
         ->call('create')->assertHasNoErrors()
         ->assertViewHas('expenseCharts', fn ($data) => $data['accounts'][0]['value'] === 2550 && $data['categories'][0]['label'] === 'Sem categoria')
-        ->assertSee('100,0%')
+        ->assertSee('R$ 25,50')
         ->call('delete', $user->transactions()->firstOrFail()->id)
         ->assertViewHas('expenseCharts', ['accounts' => [], 'categories' => []]);
 });

@@ -6,11 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 
 class FinancialAccount extends Model
 {
-    protected $fillable = ['name', 'type', 'initial_balance', 'color', 'is_archived', 'institution', 'due_day', 'closing_day'];
+    protected $fillable = ['name', 'type', 'initial_balance', 'color', 'is_archived', 'institution', 'due_day', 'closing_day', 'billing_cycle_enabled'];
 
     protected function casts(): array
     {
-        return ['initial_balance' => 'decimal:2', 'is_archived' => 'boolean'];
+        return ['initial_balance' => 'decimal:2', 'is_archived' => 'boolean', 'billing_cycle_enabled' => 'boolean'];
     }
 
     public function isInvestment(): bool

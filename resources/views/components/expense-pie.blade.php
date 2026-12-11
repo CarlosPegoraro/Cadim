@@ -36,6 +36,6 @@
             </ul>
         </div>
     @else
-        <div class="expense-chart-empty"><div class="expense-chart-empty-ring" aria-hidden="true"></div><p class="mt-4 text-sm font-medium text-slate-600">Sem despesas neste mês</p><p class="mt-1 text-xs text-slate-500">As despesas cadastradas aparecerão aqui.</p></div>
+        <div class="expense-chart-empty"><div class="expense-chart-empty-ring" aria-hidden="true"></div><p class="mt-4 text-sm font-medium text-slate-600">{{ $chartId === 'income-distribution' ? 'Sem receitas neste mês' : 'Sem despesas neste mês' }}</p><p class="mt-1 text-xs text-slate-500">Os lançamentos cadastrados aparecerão aqui.</p></div>
     @endif
 </section>

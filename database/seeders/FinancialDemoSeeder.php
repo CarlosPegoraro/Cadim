@@ -44,7 +44,7 @@ class FinancialDemoSeeder extends Seeder
         ]);
         $series[] = $this->series($user, [
             'type' => 'income', 'amount' => 250, 'description' => 'Rendimentos da reserva',
-            'merchant' => 'Banco', 'category_id' => $categories['income:Investimentos']->id,
+            'merchant' => 'Banco', 'category_id' => $categories['income:Rendimentos']->id,
             'financial_account_id' => $reserve->id, 'recurrence' => 'monthly',
             'starts_on' => $month->copy()->subMonths(5)->day(1),
         ]);
@@ -93,7 +93,7 @@ class FinancialDemoSeeder extends Seeder
 
         $series[] = $this->series($user, [
             'type' => 'income', 'amount' => 1200, 'description' => 'Projeto freelancer',
-            'merchant' => 'Cliente Alpha', 'category_id' => $categories['income:Freelance']->id,
+            'merchant' => 'Cliente Alpha', 'category_id' => $categories['income:Serviços']->id,
             'financial_account_id' => $account->id, 'recurrence' => 'one_time',
             'starts_on' => $month->copy()->subMonths(1)->day(20),
         ]);

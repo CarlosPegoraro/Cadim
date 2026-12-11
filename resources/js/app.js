@@ -57,12 +57,14 @@ document.addEventListener('keydown', (event) => {
 });
 
 const closeMobileMenu = () => {
+    const wasOpen = document.body.classList.contains('mobile-menu-open');
     document.body.classList.remove('mobile-menu-open');
     const sidebar = document.querySelector('[data-mobile-sidebar]');
     const toggle = document.querySelector('[data-mobile-menu-toggle]');
     sidebar?.classList.remove('is-open');
     toggle?.setAttribute('aria-expanded', 'false');
     toggle?.setAttribute('aria-label', 'Abrir menu');
+    if (wasOpen) toggle?.focus();
 };
 
 const toggleMobileMenu = () => {

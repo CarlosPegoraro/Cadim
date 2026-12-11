@@ -1,6 +1,6 @@
-<div class="mx-auto max-w-6xl">
+<div class="finance-page mx-auto max-w-6xl">
     @php
-        $titles = ['home' => 'Seu mês, sem complicação', 'transactions' => 'Lançamentos', 'recurring' => 'Contas recorrentes', 'installments' => 'Compras parceladas', 'accounts' => 'Contas e cartões'];
+        $titles = ['home' => 'Seu mês, sem complicação', 'transactions' => 'Lançamentos', 'recurring' => 'Contas recorrentes', 'installments' => 'Compras parceladas', 'accounts' => 'Contas'];
         $money = fn ($cents) => 'R$ '.number_format($cents / 100, 2, ',', '.');
         $toCents = function ($amount) { [$whole, $fraction] = array_pad(explode('.', (string) $amount, 2), 2, '0'); return ((int) $whole * 100) + (int) str_pad(substr($fraction, 0, 2), 2, '0'); };
         $forms = ['home' => 'Novo lançamento', 'transactions' => 'Novo lançamento', 'recurring' => 'Nova recorrência', 'installments' => 'Nova compra parcelada', 'accounts' => 'Nova conta'];
@@ -12,23 +12,50 @@
     @if (session('message')) <div class="mt-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('message') }}</div> @endif
 
     @if(in_array($section, ['home','transactions']))
-        <div class="mt-7 flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3">
-            <button wire:click="moveMonth(-1)" class="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-50" aria-label="Mês anterior">←</button>
-            <div class="text-center"><div class="font-semibold capitalize text-slate-800">{{ $monthLabel }}</div><button wire:click="$set('month', '{{ now()->format('Y-m') }}')" class="text-xs text-emerald-700">Ir para este mês</button></div>
-            <button wire:click="moveMonth(1)" class="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-50" aria-label="Próximo mês">→</button>
+        <div @class(['home-dashboard-grid' => $section === 'home'])>
+        @if($section === 'home')
+            <section class="home-balance rounded-2xl border border-slate-200 bg-white p-6">
+                <div><p class="text-sm text-slate-500">Saldo previsto do mês</p><strong class="home-balance-value">{{ $money($balance) }}</strong><p class="mt-2 text-xs text-slate-500">{{ $balanceDifference >= 0 ? '+' : '−' }} {{ $money(abs($balanceDifference)) }} em relação ao mês anterior</p></div>
+                <div class="home-totals"><div><p class="text-xs text-slate-500">Total de receitas</p><strong class="text-emerald-700">{{ $money($income) }}</strong></div><div><p class="text-xs text-slate-500">Total de gastos</p><strong class="text-rose-600">{{ $money($expense) }}</strong></div></div>
+            </section>
+        @endif
+        <div class="home-month">
+        <section class="month-calendar rounded-2xl border border-slate-200 bg-white p-4" aria-label="Selecionar mês">
+            <div class="flex items-center justify-between gap-3">
+                <button type="button" wire:click="moveMonth(-12)" class="calendar-year-arrow" aria-label="Ano anterior">←</button>
+                <strong>{{ substr($month, 0, 4) }}</strong>
+                <button type="button" wire:click="moveMonth(12)" class="calendar-year-arrow" aria-label="Próximo ano">→</button>
+            </div>
+            <div class="calendar-months">
+                @foreach(['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'] as $index => $label)
+                    @php($monthValue = substr($month, 0, 4).'-'.str_pad($index + 1, 2, '0', STR_PAD_LEFT))
+                    <button type="button" wire:key="calendar-{{ $monthValue }}" wire:click="$set('month', '{{ $monthValue }}')" @class(['calendar-month', 'is-selected' => $month === $monthValue]) aria-pressed="{{ $month === $monthValue ? 'true' : 'false' }}" aria-label="{{ \Carbon\Carbon::createFromFormat('!Y-m', $monthValue)->locale('pt_BR')->translatedFormat('F Y') }}">{{ $label }}</button>
+                @endforeach
+            </div>
+            <button type="button" wire:click="$set('month', '{{ now()->format('Y-m') }}')" class="calendar-today">Ir para este mês</button>
+        </section>
         </div>
-        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            @foreach([['Receitas previstas',$money($income),'text-emerald-700'],['Despesas previstas',$money($expense),'text-rose-600'],['Saldo previsto',$money($balance),'text-slate-900']] as [$label,$value,$tone])
-                <div class="rounded-2xl border border-slate-200 bg-white p-4"><p class="text-xs text-slate-500">{{ $label }}</p><p class="mt-2 text-lg font-semibold {{ $tone }}">{{ $value }}</p></div>
+        @if($section !== 'home')
+        <div class="finance-metrics mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            @foreach([['Receitas previstas',$money($income)],['Despesas previstas',$money($expense)],['Saldo previsto',$money($balance)]] as [$label,$value])
+                <div class="rounded-2xl border border-slate-200 bg-white p-4"><p class="text-xs text-slate-500">{{ $label }}</p><p class="mt-2 text-lg font-semibold">{{ $value }}</p></div>
             @endforeach
         </div>
-        @if($overdue)<p class="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ $overdue }} {{ $overdue === 1 ? 'despesa vencida' : 'despesas vencidas' }} aguardando pagamento.</p>@endif
-        @if($section === 'home')
-            <div class="mt-5 grid gap-4 xl:grid-cols-2">
-                <x-expense-pie chart-id="account-spending" title="Gastos por conta e cartão" description="Distribuição das despesas pagas e pendentes do mês por conta ou cartão." :segments="$expenseCharts['accounts']" />
-                <x-expense-pie chart-id="category-spending" title="Despesas por categoria" description="Veja quais tipos de despesa mais pesam no mês, incluindo pagos e pendentes." :segments="$expenseCharts['categories']" />
-            </div>
         @endif
+        @if($section === 'home')
+            <section class="home-expenses rounded-2xl border border-slate-200 bg-white p-5">
+                <h2 class="font-semibold">Distribuição de gastos</h2><p class="mt-1 text-xs text-slate-500">Despesas por categoria · pagas e pendentes</p>
+                @php($maximumExpense = max([1, ...array_column($expenseCharts['categories'], 'value')]))
+                <div class="spending-columns" role="img" aria-label="Distribuição de gastos por categoria">
+                @forelse($expenseCharts['categories'] as $segment)
+                    <div class="spending-column"><span class="text-xs text-slate-500">{{ $money($segment['value']) }}</span><div class="spending-column-track"><i style="height: {{ max(2, $segment['value'] / $maximumExpense * 100) }}%; background: {{ $segment['color'] }}" title="{{ $segment['label'] }}: {{ $money($segment['value']) }}"></i></div><span class="text-xs text-slate-500">{{ $segment['label'] }}</span></div>
+                @empty <p class="text-sm text-slate-500">Sem despesas neste mês</p> @endforelse
+                </div>
+            </section>
+            <aside class="home-income"><x-expense-pie chart-id="income-distribution" title="Distribuição de receitas" description="Receitas do mês por categoria, recebidas e pendentes." :segments="$incomeSegments" /></aside>
+        @endif
+        <div class="home-transactions">
+        @if($overdue)<p class="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ $overdue }} despesas vencidas aguardando pagamento.</p>@endif
         <section class="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4"><h2 class="font-semibold">Lançamentos do mês</h2><span class="text-xs text-slate-400" role="status">{{ $items->total() }} itens</span></div>
             <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-end">
@@ -56,7 +83,7 @@
                 @forelse($items as $item)
                     <article wire:key="month-item-{{ $item->id }}" class="flex {{ $onlyDuplicates ? 'flex-wrap' : '' }} items-center gap-3 px-4 py-4 sm:px-5">
                         <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full {{ $item->type === 'income' ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700' }}">{{ $item->type === 'income' ? '↙' : '↗' }}</div>
-                        <div class="min-w-0 flex-1"><div class="truncate text-sm font-medium text-slate-800">{{ $item->description }} @if($item->installment_number)<span class="ml-1 text-xs text-slate-400">{{ $item->installment_number }}/{{ $item->series?->installments }}</span>@endif</div><div class="mt-1 text-xs text-slate-500">{{ $item->due_date->format('d/m/Y') }}@if($item->account) · {{ $item->account->name }}@endif</div>
+                        <div class="min-w-0 flex-1"><div class="truncate text-sm font-medium text-slate-800">{{ $item->description }} @if($item->installment_number)<span class="ml-1 text-xs text-slate-400">{{ $item->installment_number }}/{{ $item->series?->installments }}</span>@endif</div><div class="mt-1 text-xs text-slate-500">@if($item->purchase_date)Compra: {{ $item->purchase_date->format('d/m/Y') }} · @endif Vencimento: {{ $item->due_date->format('d/m/Y') }}@if($item->account) · {{ $item->account->name }}@endif</div>
                         </div>
                         <div class="text-right"><div class="text-sm font-semibold {{ $item->type === 'income' ? 'text-emerald-700' : 'text-slate-800' }}">{{ $money($toCents($item->amount)) }}</div><div class="mt-1 text-xs {{ $item->status === 'settled' ? 'text-emerald-700' : ($item->due_date->lt(today()) ? 'text-rose-600' : 'text-amber-700') }}">{{ $item->status === 'settled' ? ($item->type === 'income' ? 'Recebido' : 'Pago') : ($item->due_date->lt(today()) ? 'Atrasado' : 'Pendente') }}</div></div>
                         <button wire:click="editOccurrence({{ $item->id }})" class="ml-1 rounded-lg border border-slate-200 px-2.5 py-2 text-xs text-slate-600 hover:bg-slate-50" aria-label="Editar">✎</button>
@@ -81,10 +108,11 @@
                 </nav>
             @endif
         </section>
+        </div></div>
     @elseif($section === 'accounts')
         <section class="mt-7 rounded-2xl border border-slate-200 bg-white">
             <div class="border-b border-slate-100 px-5 py-4 font-semibold">Suas contas</div>
-            @forelse($accounts as $account)<div class="flex items-center justify-between border-b border-slate-100 px-5 py-4 last:border-0"><div><span class="font-medium">{{ $account->name }}</span><div class="mt-1 text-xs text-slate-400">{{ $account->institution }} @if($account->type === 'credit' && $account->due_day)· Vence dia {{ $account->due_day }}@endif</div>@if($account->type === 'credit')<div class="mt-2 text-xs text-slate-500">Fatura deste mês <strong class="ml-1 text-slate-800">{{ $money($creditInvoices[$account->id] ?? 0) }}</strong></div>@endif</div><span class="text-xs text-slate-500">{{ ['checking' => 'Conta bancária', 'credit' => 'Cartão de crédito', 'cash' => 'Carteira'][$account->type] ?? 'Outro' }}</span></div>@empty<div class="px-5 py-12 text-center text-sm text-slate-400">Cadastre uma conta ou cartão para associar aos seus lançamentos.</div>@endforelse
+            @forelse($accounts as $account)<div class="flex items-center justify-between border-b border-slate-100 px-5 py-4 last:border-0"><div><span class="font-medium">{{ $account->name }}</span><div class="mt-1 text-xs text-slate-400">{{ $account->institution }} @if($account->due_day)· Vence dia {{ $account->due_day }}@endif</div>@if($account->closing_day || $account->due_day)<p class="mt-1 text-xs text-slate-500">Fechamento: {{ $account->closing_day ? 'dia '.$account->closing_day : 'Não definido' }} · Vencimento: {{ $account->due_day ? 'dia '.$account->due_day : 'Não definido' }}</p><div class="mt-2 text-xs text-slate-500">Fatura deste mês <strong class="ml-1 text-slate-800">{{ $money($creditInvoices[$account->id] ?? 0) }}</strong></div>@endif</div><button type="button" wire:click="editAccount({{ $account->id }})" class="ml-3 rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-600 hover:bg-slate-50" aria-label="Editar conta {{ $account->name }}">Editar</button></div>@empty<div class="px-5 py-12 text-center text-sm text-slate-400">Cadastre uma conta para associar aos seus lançamentos.</div>@endforelse
         </section>
     @else
         <section class="mt-7 grid gap-3 md:grid-cols-2">
@@ -97,7 +125,7 @@
     @if($showForm)
         <div class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/35 p-0 sm:items-center sm:p-5" wire:click.self="$set('showForm', false)">
             <section class="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-xl sm:rounded-3xl sm:p-7">
-                <div class="flex items-start justify-between"><div><p class="text-xs font-semibold uppercase tracking-wider text-emerald-700">{{ $editingId || $editingSeriesId ? 'EDIÇÃO' : 'NOVO REGISTRO' }}</p><h2 class="mt-1 text-xl font-semibold">{{ $editingId ? 'Editar lançamento' : ($editingSeriesId ? 'Atualizar próximos valores' : ($forms[$section] ?? 'Novo lançamento')) }}</h2></div><button wire:click="closeForm" class="text-2xl leading-none text-slate-400">×</button></div>
+                <div class="flex items-start justify-between"><div><p class="text-xs font-semibold uppercase tracking-wider text-emerald-700">{{ $editingId || $editingSeriesId || $editingAccountId ? 'EDIÇÃO' : 'NOVO REGISTRO' }}</p><h2 class="mt-1 text-xl font-semibold">{{ $editingAccountId ? 'Editar conta' : ($editingId ? 'Editar lançamento' : ($editingSeriesId ? 'Atualizar próximos valores' : ($forms[$section] ?? 'Novo lançamento'))) }}</h2></div><button wire:click="closeForm" class="text-2xl leading-none text-slate-400">×</button></div>
                 <form wire:submit="{{ $editingId ? 'saveEdit' : ($editingSeriesId ? 'saveFutureSeries' : 'create') }}" class="mt-5 space-y-4">
                     @if($editingSeriesId)
                         <label class="block text-sm font-medium">Descrição<input wire:model="description" class="mt-1.5 w-full rounded-xl border-slate-200"></label>
@@ -106,13 +134,16 @@
                         @if($section === 'recurring')<label class="block text-sm font-medium">Dia do mês<input wire:model="day" type="number" min="1" max="31" class="mt-1.5 w-full rounded-xl border-slate-200"></label>@endif
                     @elseif($section === 'accounts')
                         <label class="block text-sm font-medium">Nome<input wire:model="accountName" class="mt-1.5 w-full rounded-xl border-slate-200" placeholder="Ex.: Nubank"></label>@error('accountName')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror
-                        <div class="grid grid-cols-2 gap-3"><label class="block text-sm font-medium">Tipo<select wire:model.live="accountType" class="mt-1.5 w-full rounded-xl border-slate-200"><option value="checking">Conta bancária</option><option value="credit">Cartão de crédito</option><option value="cash">Carteira ou outros</option></select></label><label class="block text-sm font-medium">Instituição<input wire:model="institution" class="mt-1.5 w-full rounded-xl border-slate-200" placeholder="Opcional"></label></div>
-                        @if($accountType === 'credit')<div class="grid grid-cols-2 gap-3"><label class="block text-sm font-medium">Vencimento da fatura<input wire:model="dueDay" type="number" min="1" max="31" class="mt-1.5 w-full rounded-xl border-slate-200"></label><label class="block text-sm font-medium">Fechamento (opcional)<input wire:model="closingDay" type="number" min="1" max="31" class="mt-1.5 w-full rounded-xl border-slate-200"></label></div>@endif
+                        <label class="block text-sm font-medium">Instituição<input wire:model="institution" class="mt-1.5 w-full rounded-xl border-slate-200" placeholder="Opcional"></label>
+                        @error('accountType')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror
+                        @if($editingAccountId)<label class="flex items-center gap-2 text-sm"><input type="checkbox" wire:model="billingCycleEnabled">Calcular faturas automaticamente para novas compras</label><p class="text-xs text-slate-500">Alterações não recalculam lançamentos ou parcelas já existentes.</p>@endif
+                        <div class="grid grid-cols-2 gap-3"><label class="block text-sm font-medium">Dia de vencimento<input wire:model="dueDay" type="number" min="1" max="31" class="mt-1.5 w-full rounded-xl border-slate-200"></label><label class="block text-sm font-medium">Dia de fechamento<input wire:model="closingDay" type="number" min="1" max="31" class="mt-1.5 w-full rounded-xl border-slate-200"></label></div><p class="text-xs text-slate-500">Preencha fechamento e vencimento para usar o ciclo de fatura. Sem essas datas, a conta mantém os lançamentos na data informada.</p>@error('dueDay')<p class="text-xs text-rose-600">Informe um dia de vencimento entre 1 e 31.</p>@enderror @error('closingDay')<p class="text-xs text-rose-600">Informe um dia de fechamento entre 1 e 31.</p>@enderror
                     @else
                         <label class="block text-sm font-medium">Descrição<input wire:model="description" class="mt-1.5 w-full rounded-xl border-slate-200" placeholder="Ex.: Aluguel"></label>@error('description')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror
                         @if($section !== 'installments')<div class="grid grid-cols-2 gap-3"><label class="block text-sm font-medium">Tipo<select wire:model.live="type" class="mt-1.5 w-full rounded-xl border-slate-200"><option value="expense">Despesa</option><option value="income">Receita</option></select></label><label class="block text-sm font-medium">Valor (R$)<input wire:model="amount" inputmode="decimal" class="mt-1.5 w-full rounded-xl border-slate-200" placeholder="0,00"></label></div>@error('amount')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror @endif
                         @if($section === 'installments')<div class="grid grid-cols-2 gap-3"><label class="block text-sm font-medium">Valor total (R$)<input wire:model="total" inputmode="decimal" class="mt-1.5 w-full rounded-xl border-slate-200" placeholder="0,00"></label><label class="block text-sm font-medium">Parcelas<input wire:model="installments" type="number" min="2" max="120" class="mt-1.5 w-full rounded-xl border-slate-200"></label></div><input type="hidden" wire:model.live="type" value="expense">@error('total')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror @else @endif
-                        @if($section === 'recurring')<div class="grid grid-cols-2 gap-3"><label class="block text-sm font-medium">Dia do mês<input wire:model="day" type="number" min="1" max="31" class="mt-1.5 w-full rounded-xl border-slate-200"></label><label class="block text-sm font-medium">Começa em<input wire:model="date" type="date" class="mt-1.5 w-full rounded-xl border-slate-200"></label></div><label class="block text-sm font-medium">Termina em (opcional)<input wire:model="endDate" type="date" class="mt-1.5 w-full rounded-xl border-slate-200"></label>@else<label class="block text-sm font-medium">{{ $section === 'installments' ? 'Vencimento da primeira parcela' : 'Data' }}<input wire:model="date" type="date" class="mt-1.5 w-full rounded-xl border-slate-200"></label>@endif
+                        <p class="text-xs text-slate-500">Nas contas com cálculo de fatura ativo, a data da compra define a fatura: até o fechamento, inclusive, entra no ciclo atual; depois, no próximo. Parcelas seguintes vencem nos meses seguintes.</p>
+                        @if($section === 'recurring')<div class="grid grid-cols-2 gap-3"><label class="block text-sm font-medium">Dia do mês<input wire:model="day" type="number" min="1" max="31" class="mt-1.5 w-full rounded-xl border-slate-200"></label><label class="block text-sm font-medium">Começa em<input wire:model="date" type="date" class="mt-1.5 w-full rounded-xl border-slate-200"></label></div><label class="block text-sm font-medium">Termina em (opcional)<input wire:model="endDate" type="date" class="mt-1.5 w-full rounded-xl border-slate-200"></label>@else<label class="block text-sm font-medium">{{ $editingId ? 'Vencimento' : 'Data da compra / lançamento' }}<input wire:model="date" type="date" class="mt-1.5 w-full rounded-xl border-slate-200"></label>@endif
                         @error('date')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror
                         <div class="grid grid-cols-2 gap-3"><label class="block text-sm font-medium">Conta / cartão<select wire:model="accountId" class="mt-1.5 w-full rounded-xl border-slate-200"><option value="">Sem conta</option>@foreach($accounts as $account)<option value="{{ $account->id }}">{{ $account->name }}</option>@endforeach</select></label><label class="block text-sm font-medium">Categoria<select wire:key="category-select-{{ $type }}" wire:model="categoryId" class="mt-1.5 w-full rounded-xl border-slate-200"><option value="">Sem categoria</option>@foreach($categories as $category)<option value="{{ $category->id }}">{{ $category->name }}</option>@endforeach</select></label></div>
                         @error('accountId')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror

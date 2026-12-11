@@ -76,6 +76,10 @@ class RecurrenceService
     private function createOccurrence(TransactionSeries $series, Carbon $date, int $offset): void
     {
         $purchaseDate = ($series->purchase_date ?? $series->starts_on)->copy()->addMonthsNoOverflow($offset);
+        if ($series->purchase_date && $series->type === 'expense' && $series->account?->billing_cycle_enabled) {
+            $purchaseDate = $date->copy();
+            $date = app(CardBillingCycle::class)->dueDate($series->account, $purchaseDate);
+        }
         $competence = $series->credit_card_id ? $purchaseDate->copy()->startOfMonth() : $date->copy()->startOfMonth();
         $existing = $series->occurrences();
         if ($series->recurrence === 'monthly') {

@@ -28,6 +28,11 @@ class TransactionSeries extends Model
         return $this->hasMany(TransactionOccurrence::class);
     }
 
+    public function account()
+    {
+        return $this->belongsTo(FinancialAccount::class, 'financial_account_id');
+    }
+
     public function category()
     {
         return $this->belongsTo(Category::class);
