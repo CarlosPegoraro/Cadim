@@ -126,7 +126,7 @@
         <div class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/35 p-0 sm:items-center sm:p-5" wire:click.self="$set('showForm', false)">
             <section class="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-xl sm:rounded-3xl sm:p-7">
                 <div class="flex items-start justify-between"><div><p class="text-xs font-semibold uppercase tracking-wider text-emerald-700">{{ $editingId || $editingSeriesId || $editingAccountId ? 'EDIÇÃO' : 'NOVO REGISTRO' }}</p><h2 class="mt-1 text-xl font-semibold">{{ $editingAccountId ? 'Editar conta' : ($editingId ? 'Editar lançamento' : ($editingSeriesId ? 'Atualizar próximos valores' : ($forms[$section] ?? 'Novo lançamento'))) }}</h2></div><button wire:click="closeForm" class="text-2xl leading-none text-slate-400">×</button></div>
-                <form wire:submit="{{ $editingId ? 'saveEdit' : ($editingSeriesId ? 'saveFutureSeries' : 'create') }}" class="mt-5 space-y-4">
+                <form wire:submit="{{ $editingId ? 'saveEdit' : ($editingSeriesId ? 'saveFutureSeries' : 'create') }}" novalidate class="mt-5 space-y-4">
                     @if($editingSeriesId)
                         <label class="block text-sm font-medium">Descrição<input wire:model="description" class="mt-1.5 w-full rounded-xl border-slate-200"></label>
                         @if($section === 'recurring')<label class="block text-sm font-medium">Tipo<select wire:model.live="type" class="mt-1.5 w-full rounded-xl border-slate-200"><option value="expense">Despesa</option><option value="income">Receita</option></select></label>@endif
@@ -150,7 +150,15 @@
                         @error('categoryId')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror
                         <label class="block text-sm font-medium">Observação (opcional)<textarea wire:model="notes" rows="2" class="mt-1.5 w-full rounded-xl border-slate-200"></textarea></label>
                     @endif
-                    <button class="w-full rounded-xl bg-emerald-700 px-4 py-3 font-semibold text-white hover:bg-emerald-800">Salvar</button>
+                    @if($errors->any())
+                        <div role="alert" class="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+                            <p class="font-semibold">Não foi possível salvar. Confira os campos abaixo:</p>
+                            <ul class="mt-2 list-disc space-y-1 pl-5">
+                                @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
+                            </ul>
+                        </div>
+                    @endif
+                    <button type="submit" wire:loading.attr="disabled" wire:target="create,saveEdit,saveFutureSeries" class="w-full rounded-xl bg-emerald-700 px-4 py-3 font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"><span wire:loading.remove wire:target="create,saveEdit,saveFutureSeries">Salvar</span><span wire:loading wire:target="create,saveEdit,saveFutureSeries">Salvando…</span></button>
                 </form>
             </section>
         </div>

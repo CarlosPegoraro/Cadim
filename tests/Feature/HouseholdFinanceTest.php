@@ -58,6 +58,24 @@ it('creates monthly occurrences with end of month clamping', function () {
     expect($user->transactions()->orderBy('due_date')->get()->map(fn ($row) => $row->due_date->toDateString())->all())->toContain('2026-02-28');
 });
 
+it('shows recurring validation failures and saves after correcting the fields', function (string $field, string $invalid, string $valid) {
+    $user = User::factory()->create();
+    $component = Livewire::actingAs($user)->test(HouseholdFinance::class, ['section' => 'recurring'])
+        ->call('newForm')->set('description', 'Energia')->set('amount', '80,00')
+        ->set('date', '2026-12-01')->set($field, $invalid)
+        ->call('create')->assertHasErrors($field)->assertSet('showForm', true)
+        ->assertSee('Não foi possível salvar. Confira os campos abaixo:');
+
+    expect($user->transactionSeries()->count())->toBe(0);
+    $component->set($field, $valid)->call('create')->assertHasNoErrors()
+        ->assertSet('showForm', false)->assertSee('Salvo com sucesso.');
+    expect($user->transactionSeries()->count())->toBe(1);
+})->with([
+    ['day', '32', '15'],
+    ['endDate', '2026-11-30', '2027-12-01'],
+    ['notes', str_repeat('a', 1001), 'Conta de energia'],
+]);
+
 it('updates future recurring amounts without changing paid history and stops projections when disabled', function () {
     $user = User::factory()->create();
     $today = today();

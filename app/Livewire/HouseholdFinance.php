@@ -110,6 +110,7 @@ class HouseholdFinance extends Component
 
     public function newForm(): void
     {
+        $this->resetValidation();
         $this->reset('accountType', 'editingAccountId', 'billingCycleEnabled', 'accountName', 'institution', 'dueDay', 'closingDay', 'editingId', 'editingSeriesId', 'description', 'amount', 'accountId', 'categoryId', 'notes', 'total', 'endDate');
         $this->type = 'expense';
         $this->date = now()->toDateString();
@@ -193,9 +194,12 @@ class HouseholdFinance extends Component
                 }
             }];
         }
-        $this->validate($rules, [], [
+        $this->validate($rules, [
+            'endDate.after_or_equal' => 'A data de término deve ser igual ou posterior à data de início.',
+        ], [
             'description' => 'descrição', 'amount' => 'valor', 'date' => 'data', 'day' => 'dia do mês',
             'total' => 'valor total', 'installments' => 'quantidade de parcelas',
+            'endDate' => 'data de término',
         ]);
         $user = auth()->user();
         if ($this->accountId !== '' && ! $user->accounts()->whereKey($this->accountId)->exists()) {
