@@ -6,7 +6,7 @@ use App\Livewire\HouseholdFinance;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/dashboard');
+Route::view('/', 'landing')->name('landing');
 Route::get('/login', Login::class)->middleware('guest')->name('login');
 Route::get('/register', Register::class)->middleware('guest')->name('register');
 Route::view('/termos-de-uso', 'terms')->name('terms');
