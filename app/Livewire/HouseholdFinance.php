@@ -23,6 +23,8 @@ class HouseholdFinance extends Component
 
     public string $transactionType = '';
 
+    public string $transactionCategory = '';
+
     public bool $onlyDuplicates = false;
 
     public string $section = 'home';
@@ -100,6 +102,12 @@ class HouseholdFinance extends Component
     }
 
     public function updatedTransactionType(): void
+    {
+        $this->transactionCategory = '';
+        $this->resetPage();
+    }
+
+    public function updatedTransactionCategory(): void
     {
         $this->resetPage();
     }
@@ -419,6 +427,12 @@ class HouseholdFinance extends Component
             if (in_array($this->transactionType, ['income', 'expense'], true) && $item->type !== $this->transactionType) {
                 return false;
             }
+            if ($this->transactionCategory === 'none' && $item->category_id !== null) {
+                return false;
+            }
+            if ($this->transactionCategory !== '' && $this->transactionCategory !== 'none' && (string) $item->category_id !== $this->transactionCategory) {
+                return false;
+            }
             if ($this->onlyDuplicates && ! $reviewIssues->has($item->id)) {
                 return false;
             }
@@ -484,6 +498,9 @@ class HouseholdFinance extends Component
             'expenseCharts' => $this->section === 'home' ? $this->expenseCharts($items) : [],
             'expenseTypeSegments' => $this->section === 'home' ? $this->expenseTypeSegments($items) : [],
             'reviewIssues' => $reviewIssues,
+            'filterCategories' => $user->categories()
+                ->when(in_array($this->transactionType, ['income', 'expense'], true), fn ($query) => $query->where('type', $this->transactionType))
+                ->orderBy('name')->get(),
             'items' => $paginatedItems, 'accounts' => $user->accounts()->where('is_archived', false)->orderBy('name')->get(),
             'categories' => $user->categories()->where('type', $this->type)->where('is_archived', false)->orderBy('name')->get(), 'series' => $series,
             'creditInvoices' => $creditInvoices,

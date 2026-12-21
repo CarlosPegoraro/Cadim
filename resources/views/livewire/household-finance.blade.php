@@ -59,18 +59,27 @@
         @if($overdue)<p class="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ $overdue }} despesas vencidas aguardando pagamento.</p>@endif
         <section class="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4"><h2 class="font-semibold">Lançamentos do mês</h2><span class="text-xs text-slate-400" role="status">{{ $items->total() }} itens</span></div>
-            <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-end">
-                <label class="field min-w-0 flex-1">Buscar por título ou valor
+            <div class="grid gap-3 border-b border-slate-100 px-5 py-4 sm:grid-cols-3 sm:items-end">
+                <label class="field min-w-0 sm:col-span-3">Buscar por título ou valor
                     <input wire:model.live.debounce.300ms="search" type="search" placeholder="Ex.: Mercado ou 150,00" class="mt-1.5 w-full rounded-xl border-slate-200">
                 </label>
-                <label class="field sm:w-36">Tipo
+                <label class="field min-w-0">Tipo
                     <select wire:model.live="transactionType" class="mt-1.5 w-full rounded-xl border-slate-200">
                         <option value="">Todos</option>
                         <option value="income">Entradas</option>
                         <option value="expense">Saídas</option>
                     </select>
                 </label>
-                <label class="field sm:w-52">Pagamento
+                <label class="field min-w-0">Categoria
+                    <select wire:key="filter-category-{{ $transactionType }}" wire:model.live="transactionCategory" class="mt-1.5 w-full rounded-xl border-slate-200">
+                        <option value="">Todas</option>
+                        <option value="none">Sem categoria</option>
+                        @foreach($filterCategories as $category)
+                            <option value="{{ $category->id }}">{{ $category->name }}{{ $transactionType === '' ? ($category->type === 'income' ? ' · Entrada' : ' · Saída') : '' }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="field min-w-0">Pagamento
                     <select wire:model.live="paymentStatus" class="mt-1.5 w-full rounded-xl border-slate-200">
                         <option value="">Todos</option>
                         <option value="settled">Pagos / recebidos</option>
@@ -104,7 +113,7 @@
                             </div>
                         @endif
                     </article>
-                @empty <div class="px-5 py-14 text-center"><div class="text-3xl">☀</div><p class="mt-3 font-medium text-slate-700">{{ $onlyDuplicates ? 'Nenhuma duplicata ou parcela inválida encontrada' : (trim($search) !== '' || $paymentStatus !== '' || $transactionType !== '' ? 'Nenhum lançamento encontrado' : 'Seu mês está livre por enquanto') }}</p><p class="mt-1 text-sm text-slate-400">{{ $onlyDuplicates ? 'Confira o mês selecionado ou ajuste os demais filtros.' : (trim($search) !== '' || $paymentStatus !== '' || $transactionType !== '' ? 'Tente outro título, valor ou ajuste os filtros de tipo e pagamento.' : 'Adicione um lançamento ou crie uma conta recorrente.') }}</p></div> @endforelse
+                @empty <div class="px-5 py-14 text-center"><div class="text-3xl">☀</div><p class="mt-3 font-medium text-slate-700">{{ $onlyDuplicates ? 'Nenhuma duplicata ou parcela inválida encontrada' : (trim($search) !== '' || $paymentStatus !== '' || $transactionType !== '' || $transactionCategory !== '' ? 'Nenhum lançamento encontrado' : 'Seu mês está livre por enquanto') }}</p><p class="mt-1 text-sm text-slate-400">{{ $onlyDuplicates ? 'Confira o mês selecionado ou ajuste os demais filtros.' : (trim($search) !== '' || $paymentStatus !== '' || $transactionType !== '' || $transactionCategory !== '' ? 'Tente outro título, valor ou ajuste os filtros de tipo, categoria e pagamento.' : 'Adicione um lançamento ou crie uma conta recorrente.') }}</p></div> @endforelse
             </div>
             @if($items->hasPages())
                 <nav aria-label="Paginação dos lançamentos do mês" class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">

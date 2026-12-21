@@ -14,8 +14,9 @@ it('offers categories for the selected type and saves the selected category', fu
     User::factory()->create()->categories()->create(['name' => 'Privada', 'type' => 'expense']);
 
     $component = Livewire::actingAs($user)->test(HouseholdFinance::class, ['section' => $section])
-        ->call('newForm')->assertSee('Alimentação')->assertDontSee('Dividendos')
-        ->assertDontSee('Antiga')->assertDontSee('Privada')
+        ->call('newForm')->assertSee('Alimentação')
+        ->assertViewHas('categories', fn ($categories) => $categories->every(fn ($category) => $category->type === 'expense' && ! $category->is_archived && $category->user_id === $user->id))
+        ->assertDontSee('Privada')
         ->set('description', 'Mercado')->set('amount', '120,50')->set('total', '241,00')
         ->set('categoryId', (string) $food->id)->call('create')->assertHasNoErrors();
     expect($user->transactions()->firstOrFail()->category_id)->toBe($food->id);
@@ -137,3 +138,45 @@ it('validates recurring categories and allows selecting a category after changin
         ->set('categoryId', (string) $salary->id)->call('saveFutureSeries')->assertHasNoErrors();
     expect($series->fresh())->type->toBe('income')->category_id->toBe($salary->id);
 });
+
+it('filters monthly entries by categories of the selected type independently of the edit form', function (string $section) {
+    $user = User::factory()->create();
+    $salary = $user->categories()->create(['name' => 'Salário', 'type' => 'income']);
+    $food = $user->categories()->create(['name' => 'Alimentação', 'type' => 'expense']);
+    $archived = $user->categories()->create(['name' => 'Antiga', 'type' => 'expense', 'is_archived' => true]);
+    $private = User::factory()->create()->categories()->create(['name' => 'Privada', 'type' => 'income']);
+    $base = ['type' => 'expense', 'description' => 'Mercado', 'amount' => '10.00',
+        'due_date' => today(), 'competence_month' => today()->startOfMonth(), 'status' => 'pending'];
+    foreach (range(1, 16) as $index) {
+        $user->transactions()->create($base + ['category_id' => $food->id]);
+    }
+    $received = $user->transactions()->create(array_replace($base, ['type' => 'income', 'category_id' => $salary->id, 'description' => 'Salário recebido', 'status' => 'settled']));
+    $user->transactions()->create(array_replace($base, ['type' => 'income', 'category_id' => $salary->id, 'description' => 'Salário pendente']));
+    $uncategorized = $user->transactions()->create($base);
+    $old = $user->transactions()->create($base + ['category_id' => $archived->id]);
+    $component = Livewire::actingAs($user)->test(HouseholdFinance::class, ['section' => $section])
+        ->assertViewHas('filterCategories', fn ($categories) => $categories->count() === 3 && ! $categories->contains('id', $private->id))
+        ->call('nextPage')->set('transactionCategory', (string) $salary->id);
+    expect($component->viewData('items')->currentPage())->toBe(1)
+        ->and($component->viewData('items')->total())->toBe(2)
+        ->and($component->viewData('income'))->toBe(2000)
+        ->and($component->viewData('expense'))->toBe(18000);
+    $component->set('transactionType', 'income')->assertSet('transactionCategory', '')
+        ->assertViewHas('filterCategories', fn ($categories) => $categories->pluck('id')->all() === [$salary->id])
+        ->set('transactionCategory', (string) $salary->id)->set('paymentStatus', 'settled')->set('search', 'recebido');
+    expect($component->viewData('items')->pluck('id')->all())->toBe([$received->id]);
+    $component->set('search', 'inexistente')->assertSee('Nenhum lançamento encontrado')
+        ->set('search', '')->set('paymentStatus', '')->set('transactionType', 'expense')
+        ->assertSet('transactionCategory', '')
+        ->assertViewHas('filterCategories', fn ($categories) => $categories->count() === 2 && $categories->every(fn ($category) => $category->type === 'expense'))
+        ->set('transactionCategory', 'none');
+    expect($component->viewData('items')->pluck('id')->all())->toBe([$uncategorized->id]);
+    $component->set('transactionCategory', (string) $archived->id);
+    expect($component->viewData('items')->pluck('id')->all())->toBe([$old->id]);
+    $component->call('newForm')->set('type', 'income');
+    expect($component->viewData('filterCategories')->every(fn ($category) => $category->type === 'expense'))->toBeTrue();
+    $component->call('closeForm')->set('transactionCategory', '')->call('nextPage')->set('transactionType', '')
+        ->assertSet('transactionCategory', '');
+    expect($component->viewData('items')->currentPage())->toBe(1)
+        ->and($component->viewData('items')->total())->toBe(20);
+})->with(['home', 'transactions']);
