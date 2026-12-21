@@ -131,6 +131,9 @@
                     @if($editingSeriesId)
                         <label class="block text-sm font-medium">Descrição<input wire:model="description" class="mt-1.5 w-full rounded-xl border-slate-200"></label>
                         @if($section === 'recurring')<label class="block text-sm font-medium">Tipo<select wire:model.live="type" class="mt-1.5 w-full rounded-xl border-slate-200"><option value="expense">Despesa</option><option value="income">Receita</option></select></label>@endif
+                        <label class="block text-sm font-medium">Categoria<select wire:key="series-category-select-{{ $type }}" wire:model="categoryId" class="mt-1.5 w-full rounded-xl border-slate-200"><option value="">Sem categoria</option>@foreach($categories as $category)<option value="{{ $category->id }}">{{ $category->name }}</option>@endforeach</select></label>
+                        @error('categoryId')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror
+                        <p class="text-xs text-slate-500">As alterações valem para os próximos lançamentos pendentes, incluindo os de hoje.</p>
                         <label class="block text-sm font-medium">Novo valor padrão (R$)<input wire:model="amount" inputmode="decimal" class="mt-1.5 w-full rounded-xl border-slate-200"></label>
                         @if($section === 'recurring')<label class="block text-sm font-medium">Dia do mês<input wire:model="day" type="number" min="1" max="31" class="mt-1.5 w-full rounded-xl border-slate-200"></label>@endif
                     @elseif($section === 'accounts')

@@ -80,3 +80,60 @@ it('adds income defaults for existing users without duplicating or overwriting t
     CategorySeeder::seedFor($user);
     expect($user->categories()->where('type', 'income')->count())->toBe(7);
 });
+
+it('updates the recurring category for pending entries from today and newly generated months', function () {
+    $user = User::factory()->create();
+    $old = $user->categories()->create(['name' => 'Casa', 'type' => 'expense']);
+    $new = $user->categories()->create(['name' => 'Serviços', 'type' => 'expense']);
+    $series = $user->transactionSeries()->create([
+        'type' => 'expense', 'category_id' => $old->id, 'description' => 'Internet', 'amount' => '100.00',
+        'recurrence' => 'monthly', 'recurrence_day' => today()->day, 'starts_on' => today(), 'is_active' => true,
+    ]);
+    $entries = collect([
+        ['pending', today()], ['pending', today()->addMonthNoOverflow()],
+        ['pending', today()->subMonthNoOverflow()], ['settled', today()->addMonthsNoOverflow(2)],
+        ['canceled', today()->addMonthsNoOverflow(3)],
+    ])->map(fn ($data) => $series->occurrences()->create([
+        'user_id' => $user->id, 'type' => 'expense', 'category_id' => $old->id,
+        'description' => 'Internet', 'amount' => '100.00', 'status' => $data[0],
+        'due_date' => $data[1], 'competence_month' => $data[1]->copy()->startOfMonth(),
+    ]));
+
+    $component = Livewire::actingAs($user)->test(HouseholdFinance::class, ['section' => 'recurring'])
+        ->call('editFutureSeries', $series->id)->assertSet('categoryId', (string) $old->id)
+        ->assertSee('series-category-select-expense', false)->assertSee('Serviços')
+        ->set('categoryId', (string) $new->id)->call('saveFutureSeries')->assertHasNoErrors();
+    expect($series->fresh()->category_id)->toBe($new->id)
+        ->and($entries->map(fn ($entry) => $entry->fresh()->category_id)->all())
+        ->toBe([$new->id, $new->id, $old->id, $old->id, $old->id]);
+
+    $component->set('month', today()->addMonthsNoOverflow(4)->format('Y-m'));
+    expect($series->occurrences()->latest('due_date')->firstOrFail()->category_id)->toBe($new->id);
+    $component->call('editFutureSeries', $series->id)->set('categoryId', '')
+        ->call('saveFutureSeries')->assertHasNoErrors();
+    expect($series->fresh()->category_id)->toBeNull()
+        ->and($entries->first()->fresh()->category_id)->toBeNull();
+});
+
+it('validates recurring categories and allows selecting a category after changing type', function () {
+    $user = User::factory()->create();
+    $food = $user->categories()->create(['name' => 'Alimentação', 'type' => 'expense']);
+    $salary = $user->categories()->create(['name' => 'Salário', 'type' => 'income']);
+    $archived = $user->categories()->create(['name' => 'Antiga', 'type' => 'expense', 'is_archived' => true]);
+    $private = User::factory()->create()->categories()->create(['name' => 'Privada', 'type' => 'expense']);
+    $series = $user->transactionSeries()->create([
+        'type' => 'expense', 'category_id' => $food->id, 'description' => 'Mensal', 'amount' => '100.00',
+        'recurrence' => 'monthly', 'starts_on' => today(), 'is_active' => true,
+    ]);
+    $component = Livewire::actingAs($user)->test(HouseholdFinance::class, ['section' => 'recurring'])
+        ->call('editFutureSeries', $series->id);
+    foreach ([$salary->id, $archived->id, $private->id, 999999] as $invalid) {
+        $component->set('categoryId', (string) $invalid)->call('saveFutureSeries')
+            ->assertHasErrors('categoryId')->assertSee('Selecione uma categoria válida.');
+        expect($series->fresh()->category_id)->toBe($food->id);
+    }
+    $component->set('type', 'income')->assertSet('categoryId', '')->assertHasNoErrors('categoryId')
+        ->assertSee('Salário')->assertDontSee('Alimentação')
+        ->set('categoryId', (string) $salary->id)->call('saveFutureSeries')->assertHasNoErrors();
+    expect($series->fresh())->type->toBe('income')->category_id->toBe($salary->id);
+});

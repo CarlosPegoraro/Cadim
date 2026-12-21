@@ -323,10 +323,12 @@ class HouseholdFinance extends Component
     public function editFutureSeries(int $id): void
     {
         $series = auth()->user()->transactionSeries()->findOrFail($id);
+        $this->resetValidation();
         $this->editingSeriesId = $series->id;
         $this->description = $series->description;
         $this->amount = $series->amount;
         $this->type = $series->type;
+        $this->categoryId = (string) ($series->category_id ?? '');
         $this->day = (string) ($series->recurrence_day ?: $series->starts_on->day);
         $this->showForm = true;
     }
@@ -342,19 +344,22 @@ class HouseholdFinance extends Component
                 }
             }],
             'day' => ['required', 'integer', 'between:1,31'],
+            'categoryId' => ['nullable', 'integer'],
         ]);
-        $series = auth()->user()->transactionSeries()->findOrFail($this->editingSeriesId);
+        $user = auth()->user();
+        if ($this->categoryId !== '' && ! $user->categories()->whereKey($this->categoryId)->where('type', $this->type)->where('is_archived', false)->exists()) {
+            $this->addError('categoryId', 'Selecione uma categoria válida.');
+
+            return;
+        }
+        $series = $user->transactionSeries()->findOrFail($this->editingSeriesId);
         DB::transaction(function () use ($series): void {
             $series = $series->newQuery()->lockForUpdate()->findOrFail($series->id);
             $amount = $this->moneyToDecimal($this->amount);
-            $typeChanged = $series->type !== $this->type;
-            $series->update(['description' => $this->description, 'amount' => $amount, 'type' => $this->type] + ($typeChanged ? ['category_id' => null] : []) + ($series->recurrence === 'monthly' ? ['recurrence_day' => $this->day] : []));
+            $series->update(['description' => $this->description, 'amount' => $amount, 'type' => $this->type, 'category_id' => $this->categoryId ?: null] + ($series->recurrence === 'monthly' ? ['recurrence_day' => $this->day] : []));
             $future = $series->occurrences()->where('status', 'pending')->whereDate('due_date', '>=', today())->get();
             foreach ($future as $occurrence) {
-                $changes = ['description' => $this->description, 'amount' => $amount, 'type' => $this->type];
-                if ($typeChanged) {
-                    $changes['category_id'] = null;
-                }
+                $changes = ['description' => $this->description, 'amount' => $amount, 'type' => $this->type, 'category_id' => $this->categoryId ?: null];
                 if ($series->recurrence === 'monthly') {
                     $dueDate = ($series->credit_card_id ? $occurrence->due_date : $occurrence->competence_month)->copy()->startOfMonth();
                     $dueDate->day(min((int) $this->day, $dueDate->daysInMonth));
@@ -365,7 +370,7 @@ class HouseholdFinance extends Component
         });
         $this->editingSeriesId = null;
         $this->showForm = false;
-        session()->flash('message', 'Valor padrão atualizado para as próximas competências.');
+        session()->flash('message', 'Dados atualizados para as próximas competências.');
     }
 
     public function endSeries(int $id): void
