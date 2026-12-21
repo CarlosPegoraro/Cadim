@@ -1481,11 +1481,12 @@ html[data-theme="dark"] .household-shell { --surface: #223468; --canvas: #111B42
 .home-income .expense-chart { height:100%; }
 .home-income .expense-chart-content { grid-template-columns:1fr; }
 @media(min-width:1100px) {
-.home-dashboard-grid { grid-template-columns:minmax(0,2.4fr) minmax(260px,1fr); grid-template-areas:'balance month' 'expenses income' 'types income' 'transactions income'; align-items:stretch; }
+.home-dashboard-grid { grid-template-columns:minmax(0,2.4fr) minmax(260px,1fr); grid-template-areas:'balance month' 'expenses income' 'types income' 'cards income' 'transactions income'; align-items:stretch; }
 .home-balance { grid-area:balance; min-height:170px; }
 .home-month { grid-area:month; }
 .home-expenses { grid-area:expenses; min-width:0; }
 .home-expense-types { grid-area:types; min-width:0; }
+.home-card-expenses { grid-area:cards; min-width:0; }
 .home-income { grid-area:income; min-width:0; }
 .home-transactions { grid-area:transactions; min-width:0; }
 }

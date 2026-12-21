@@ -54,6 +54,7 @@
             </section>
             <aside class="home-income"><x-expense-pie chart-id="income-distribution" title="Distribuição de receitas" description="Receitas do mês por categoria, recebidas e pendentes." :segments="$incomeSegments" /></aside>
             <div class="home-expense-types"><x-expense-pie chart-id="expense-types" title="Gastos por tipo" description="Parcelas que vencem no mês, despesas recorrentes e compras avulsas · pagas e pendentes." :segments="$expenseTypeSegments" /></div>
+            <div class="home-card-expenses"><x-expense-pie chart-id="card-expenses" title="Gastos por conta e cartão" description="Despesas do mês por conta e cartão · pagas e pendentes." :segments="$expenseCharts['accounts']" /></div>
         @endif
         <div class="home-transactions">
         @if($overdue)<p class="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ $overdue }} despesas vencidas aguardando pagamento.</p>@endif
@@ -84,6 +85,15 @@
                         <option value="">Todos</option>
                         <option value="settled">Pagos / recebidos</option>
                         <option value="pending">Não pagos / não recebidos</option>
+                    </select>
+                </label>
+                <label class="field min-w-0 sm:col-span-3">Conta / cartão
+                    <select wire:model.live="transactionSource" class="mt-1.5 w-full rounded-xl border-slate-200">
+                        <option value="">Todas as contas e cartões</option>
+                        <option value="none">Sem conta / cartão</option>
+                        @foreach($filterSources as $source)
+                            <option value="{{ $source['key'] }}">{{ $source['label'] }}</option>
+                        @endforeach
                     </select>
                 </label>
                 <label class="field min-w-0">Modalidade
@@ -137,7 +147,7 @@
                             </div>
                         @endif
                     </article>
-                @empty <div class="px-5 py-14 text-center"><div class="text-3xl">☀</div><p class="mt-3 font-medium text-slate-700">{{ $onlyDuplicates ? 'Nenhuma duplicata ou parcela inválida encontrada' : (trim($search) !== '' || $paymentStatus !== '' || $transactionType !== '' || $transactionCategory !== '' || $transactionRecurrence !== '' ? 'Nenhum lançamento encontrado' : 'Seu mês está livre por enquanto') }}</p><p class="mt-1 text-sm text-slate-400">{{ $onlyDuplicates ? 'Confira o mês selecionado ou ajuste os demais filtros.' : (trim($search) !== '' || $paymentStatus !== '' || $transactionType !== '' || $transactionCategory !== '' || $transactionRecurrence !== '' ? 'Tente outro título, valor ou ajuste os filtros selecionados.' : 'Adicione um lançamento ou crie uma conta recorrente.') }}</p></div> @endforelse
+                @empty <div class="px-5 py-14 text-center"><div class="text-3xl">☀</div><p class="mt-3 font-medium text-slate-700">{{ $onlyDuplicates ? 'Nenhuma duplicata ou parcela inválida encontrada' : (trim($search) !== '' || $paymentStatus !== '' || $transactionType !== '' || $transactionCategory !== '' || $transactionRecurrence !== '' || $transactionSource !== '' ? 'Nenhum lançamento encontrado' : 'Seu mês está livre por enquanto') }}</p><p class="mt-1 text-sm text-slate-400">{{ $onlyDuplicates ? 'Confira o mês selecionado ou ajuste os demais filtros.' : (trim($search) !== '' || $paymentStatus !== '' || $transactionType !== '' || $transactionCategory !== '' || $transactionRecurrence !== '' || $transactionSource !== '' ? 'Tente outro título, valor ou ajuste os filtros selecionados.' : 'Adicione um lançamento ou crie uma conta recorrente.') }}</p></div> @endforelse
             </div>
             @if($items->hasPages())
                 <nav aria-label="Paginação dos lançamentos do mês" class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">

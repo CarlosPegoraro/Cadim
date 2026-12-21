@@ -28,6 +28,8 @@ class HouseholdFinance extends Component
 
     public string $transactionRecurrence = '';
 
+    public string $transactionSource = '';
+
     public string $sortBy = '';
 
     public string $sortDirection = 'asc';
@@ -125,6 +127,11 @@ class HouseholdFinance extends Component
     }
 
     public function updatedTransactionRecurrence(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedTransactionSource(): void
     {
         $this->resetPage();
     }
@@ -446,6 +453,11 @@ class HouseholdFinance extends Component
         $reviewIssues = $review->issues($items);
         $search = trim($this->search);
         $filteredItems = $items->filter(function ($item) use ($search, $reviewIssues): bool {
+            $source = $item->credit_card_id !== null ? 'card-'.$item->credit_card_id
+                : ($item->financial_account_id !== null ? 'account-'.$item->financial_account_id : 'none');
+            if ($this->transactionSource !== '' && $source !== $this->transactionSource) {
+                return false;
+            }
             if (in_array($this->transactionRecurrence, ['installment', 'monthly', 'one_time'], true)
                 && ($item->series?->recurrence ?? 'one_time') !== $this->transactionRecurrence) {
                 return false;
@@ -536,6 +548,9 @@ class HouseholdFinance extends Component
             'expenseCharts' => $this->section === 'home' ? $this->expenseCharts($items) : [],
             'expenseTypeSegments' => $this->section === 'home' ? $this->expenseTypeSegments($items) : [],
             'reviewIssues' => $reviewIssues,
+            'filterSources' => $user->accounts()->get()->map(fn ($account) => ['key' => 'account-'.$account->id, 'label' => $account->name])
+                ->concat($user->creditCards()->get()->map(fn ($card) => ['key' => 'card-'.$card->id, 'label' => $card->name]))
+                ->sortBy('label')->values(),
             'filterCategories' => $user->categories()
                 ->when(in_array($this->transactionType, ['income', 'expense'], true), fn ($query) => $query->where('type', $this->transactionType))
                 ->orderBy('name')->get(),

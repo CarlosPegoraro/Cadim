@@ -24,7 +24,8 @@ it('groups the entire month by category and payment source with exact monetary t
     User::factory()->create()->transactions()->create($base);
 
     $component = Livewire::actingAs($user)->test(HouseholdFinance::class)
-        ->set('month', '2026-12')->assertSee('Distribuição de gastos')->assertSee('Distribuição de receitas');
+        ->set('month', '2026-12')->assertSee('Distribuição de gastos')->assertSee('Distribuição de receitas')
+        ->assertSee('Gastos por conta e cartão')->assertSee('data-expense-chart="card-expenses"', false);
     $charts = $component->viewData('expenseCharts');
     expect(array_column($charts['accounts'], 'value', 'label'))->toBe([
         'Conta principal' => 16016, 'Cartão antigo' => 3003, 'Cartão da casa' => 2002, 'Sem conta ou cartão' => 1,
