@@ -5,7 +5,7 @@
         $toCents = function ($amount) { [$whole, $fraction] = array_pad(explode('.', (string) $amount, 2), 2, '0'); return ((int) $whole * 100) + (int) str_pad(substr($fraction, 0, 2), 2, '0'); };
         $forms = ['home' => 'Novo lançamento', 'transactions' => 'Novo lançamento', 'recurring' => 'Nova recorrência', 'installments' => 'Nova compra parcelada', 'accounts' => 'Nova conta'];
     @endphp
-    <div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="finance-page-heading flex flex-wrap items-start justify-between gap-4">
         <div><p class="text-xs font-semibold uppercase tracking-[.16em] text-emerald-700">FINANÇAS DA CASA</p><h1 class="mt-2 text-3xl font-semibold tracking-tight text-slate-900">{{ $titles[$section] ?? 'Lançamentos' }}</h1><p class="mt-1 text-sm text-slate-500">Tudo que entra e sai, em um só lugar.</p></div>
         <button wire:click="newForm" class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800">+ {{ $forms[$section] ?? 'Novo lançamento' }}</button>
     </div>
@@ -60,8 +60,8 @@
         @if($overdue)<p class="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ $overdue }} despesas vencidas aguardando pagamento.</p>@endif
         <section class="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4"><h2 class="font-semibold">Lançamentos do mês</h2><span class="text-xs text-slate-400" role="status">{{ $items->total() }} itens</span></div>
-            <div class="grid gap-3 border-b border-slate-100 px-5 py-4 sm:grid-cols-3 sm:items-end">
-                <label class="field min-w-0 sm:col-span-3">Buscar por título ou valor
+            <div class="transaction-filters grid grid-cols-2 gap-3 border-b border-slate-100 px-4 py-4 sm:grid-cols-3 sm:items-end sm:px-5">
+                <label class="field min-w-0 col-span-2 sm:col-span-3">Buscar por título ou valor
                     <input wire:model.live.debounce.300ms="search" type="search" placeholder="Ex.: Mercado ou 150,00" class="mt-1.5 w-full rounded-xl border-slate-200">
                 </label>
                 <label class="field min-w-0">Tipo
@@ -87,15 +87,6 @@
                         <option value="pending">Não pagos / não recebidos</option>
                     </select>
                 </label>
-                <label class="field min-w-0 sm:col-span-3">Conta / cartão
-                    <select wire:model.live="transactionSource" class="mt-1.5 w-full rounded-xl border-slate-200">
-                        <option value="">Todas as contas e cartões</option>
-                        <option value="none">Sem conta / cartão</option>
-                        @foreach($filterSources as $source)
-                            <option value="{{ $source['key'] }}">{{ $source['label'] }}</option>
-                        @endforeach
-                    </select>
-                </label>
                 <label class="field min-w-0">Modalidade
                     <select wire:model.live="transactionRecurrence" class="mt-1.5 w-full rounded-xl border-slate-200">
                         <option value="">Todos</option>
@@ -104,7 +95,16 @@
                         <option value="one_time">Avulsos</option>
                     </select>
                 </label>
-                <label class="field min-w-0">Ordenar por
+                <label class="field min-w-0 col-span-2">Conta / cartão
+                    <select wire:model.live="transactionSource" class="mt-1.5 w-full rounded-xl border-slate-200">
+                        <option value="">Todas as contas e cartões</option>
+                        <option value="none">Sem conta / cartão</option>
+                        @foreach($filterSources as $source)
+                            <option value="{{ $source['key'] }}">{{ $source['label'] }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="field min-w-0 sm:col-span-2">Ordenar por
                     <select wire:model.live="sortBy" class="mt-1.5 w-full rounded-xl border-slate-200">
                         <option value="">Ordem padrão</option>
                         <option value="description">Ordem alfabética</option>
@@ -119,7 +119,7 @@
                         <option value="desc">Decrescente</option>
                     </select>
                 </label>
-                @if($sortBy === 'purchase_date')<p class="text-xs text-slate-500 sm:col-span-3">Lançamentos sem data de compra aparecem no final.</p>@endif
+                @if($sortBy === 'purchase_date')<p class="text-xs text-slate-500 col-span-2 sm:col-span-3">Lançamentos sem data de compra aparecem no final.</p>@endif
             </div>
             <div class="border-b border-slate-100 px-5 py-3">
                 <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
@@ -132,16 +132,16 @@
             </div>
             <div class="divide-y divide-slate-100">
                 @forelse($items as $item)
-                    <article wire:key="month-item-{{ $item->id }}" class="flex {{ $onlyDuplicates ? 'flex-wrap' : '' }} items-center gap-3 px-4 py-4 sm:px-5">
-                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full {{ $item->type === 'income' ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700' }}">{{ $item->type === 'income' ? '↙' : '↗' }}</div>
-                        <div class="min-w-0 flex-1"><div class="truncate text-sm font-medium text-slate-800">{{ $item->description }} @if($item->installment_number)<span class="ml-1 text-xs text-slate-400">{{ $item->installment_number }}/{{ $item->series?->installments }}</span>@endif</div><div class="mt-1 text-xs text-slate-500">@if($item->purchase_date)Compra: {{ $item->purchase_date->format('d/m/Y') }} · @endif Vencimento: {{ $item->due_date->format('d/m/Y') }}@if($item->account) · {{ $item->account->name }}@endif</div>
+                    <article wire:key="month-item-{{ $item->id }}" class="transaction-row flex {{ $onlyDuplicates ? 'flex-wrap' : '' }} items-center gap-3 px-4 py-4 sm:px-5">
+                        <div class="transaction-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-full {{ $item->type === 'income' ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700' }}">{{ $item->type === 'income' ? '↙' : '↗' }}</div>
+                        <div class="transaction-description min-w-0 flex-1"><div class="truncate text-sm font-medium text-slate-800">{{ $item->description }} @if($item->installment_number)<span class="ml-1 text-xs text-slate-400">{{ $item->installment_number }}/{{ $item->series?->installments }}</span>@endif</div><div class="mt-1 text-xs text-slate-500">@if($item->purchase_date)Compra: {{ $item->purchase_date->format('d/m/Y') }} · @endif Vencimento: {{ $item->due_date->format('d/m/Y') }}@if($item->account) · {{ $item->account->name }}@endif</div>
                         </div>
-                        <div class="text-right"><div class="text-sm font-semibold {{ $item->type === 'income' ? 'text-emerald-700' : 'text-slate-800' }}">{{ $money($toCents($item->amount)) }}</div><div class="mt-1 text-xs {{ $item->status === 'settled' ? 'text-emerald-700' : ($item->due_date->lt(today()) ? 'text-rose-600' : 'text-amber-700') }}">{{ $item->status === 'settled' ? ($item->type === 'income' ? 'Recebido' : 'Pago') : ($item->due_date->lt(today()) ? 'Atrasado' : 'Pendente') }}</div></div>
+                        <div class="transaction-amount text-right"><div class="text-sm font-semibold {{ $item->type === 'income' ? 'text-emerald-700' : 'text-slate-800' }}">{{ $money($toCents($item->amount)) }}</div><div class="mt-1 text-xs {{ $item->status === 'settled' ? 'text-emerald-700' : ($item->due_date->lt(today()) ? 'text-rose-600' : 'text-amber-700') }}">{{ $item->status === 'settled' ? ($item->type === 'income' ? 'Recebido' : 'Pago') : ($item->due_date->lt(today()) ? 'Atrasado' : 'Pendente') }}</div></div>
                         <button wire:click="editOccurrence({{ $item->id }})" class="ml-1 rounded-lg border border-slate-200 px-2.5 py-2 text-xs text-slate-600 hover:bg-slate-50" aria-label="Editar">✎</button>
                         <button type="button" wire:click="setPaymentStatus({{ $item->id }}, {{ $item->status === 'settled' ? 'false' : 'true' }})" wire:loading.attr="disabled" wire:target="setPaymentStatus" aria-label="{{ $item->status === 'settled' ? 'Desfazer pagamento' : 'Confirmar pagamento' }}" class="rounded-lg border border-slate-200 px-2.5 py-2 text-xs text-slate-600 hover:bg-slate-50" title="{{ $item->status === 'settled' ? 'Desfazer' : 'Confirmar' }}">{{ $item->status === 'settled' ? '↶' : '✓' }}</button>
                         <button wire:click="delete({{ $item->id }})" wire:confirm="Excluir este lançamento?" class="rounded-lg px-2 py-2 text-xs text-slate-400 hover:text-rose-600" aria-label="Excluir">×</button>
                         @if($onlyDuplicates)
-                            <div class="flex basis-full flex-wrap items-center gap-1 text-xs">
+                            <div class="transaction-issues flex basis-full flex-wrap items-center gap-1 text-xs">
                                 @foreach($reviewIssues[$item->id]['reasons'] as $reason)<span class="rounded bg-amber-50 px-2 py-1 text-amber-800">{{ $reason }}</span>@endforeach
                                 <span class="text-slate-500">#{{ $item->id }}</span>
                             </div>

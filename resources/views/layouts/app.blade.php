@@ -33,7 +33,7 @@
     <div class="finance-workspace min-w-0 flex-1">
         <header class="finance-topbar">
             <div class="flex items-center gap-3"><button type="button" class="finance-menu-button" data-mobile-menu-toggle aria-controls="main-navigation" aria-expanded="false" aria-label="Abrir menu">☰</button><div><strong>{{ ['dashboard'=>'Dashboard','transactions'=>'Lançamentos','recurring'=>'Recorrentes','installments'=>'Parcelamentos','accounts'=>'Contas'][request()->route()->getName()] ?? 'Casa em Dia' }}</strong><p>Seu dinheiro, organizado.</p></div></div>
-            <div class="flex items-center gap-3"><span class="finance-avatar" aria-hidden="true">{{ mb_substr(auth()->user()->name, 0, 1) }}</span><span class="text-sm">{{ auth()->user()->name }}</span></div>
+            <div class="flex items-center gap-3"><span class="finance-avatar" aria-hidden="true">{{ mb_substr(auth()->user()->name, 0, 1) }}</span><span class="finance-user-name text-sm">{{ auth()->user()->name }}</span></div>
         </header>
         <main class="finance-content">{{ $slot }}</main>
     </div>
