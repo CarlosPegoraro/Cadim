@@ -21,6 +21,8 @@ class HouseholdFinance extends Component
 
     public string $paymentStatus = '';
 
+    public string $transactionType = '';
+
     public bool $onlyDuplicates = false;
 
     public string $section = 'home';
@@ -93,6 +95,11 @@ class HouseholdFinance extends Component
     }
 
     public function updatedPaymentStatus(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedTransactionType(): void
     {
         $this->resetPage();
     }
@@ -409,6 +416,9 @@ class HouseholdFinance extends Component
         $reviewIssues = $review->issues($items);
         $search = trim($this->search);
         $filteredItems = $items->filter(function ($item) use ($search, $reviewIssues): bool {
+            if (in_array($this->transactionType, ['income', 'expense'], true) && $item->type !== $this->transactionType) {
+                return false;
+            }
             if ($this->onlyDuplicates && ! $reviewIssues->has($item->id)) {
                 return false;
             }

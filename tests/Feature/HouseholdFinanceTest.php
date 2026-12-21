@@ -152,6 +152,37 @@ it('searches monthly titles and monetary formats while respecting ownership and 
     $component->set('search', 'inexistente')->assertSee('Nenhum lançamento encontrado');
 });
 
+it('filters entries and exits together with payment and search and resets pagination', function (string $section) {
+    $user = User::factory()->create();
+    $base = ['type' => 'expense', 'amount' => '10.00', 'description' => 'Compra',
+        'due_date' => today(), 'competence_month' => today()->startOfMonth(), 'status' => 'pending'];
+    foreach (range(1, 16) as $number) {
+        $user->transactions()->create($base);
+    }
+    $pending = $user->transactions()->create(array_replace($base, ['type' => 'income', 'description' => 'Reembolso pendente']));
+    $received = $user->transactions()->create(array_replace($base, ['type' => 'income', 'description' => 'Reembolso recebido', 'status' => 'settled']));
+    $user->transactions()->create(array_replace($base, ['type' => 'income', 'status' => 'canceled']));
+    $user->transactions()->create(array_replace($base, ['type' => 'income', 'due_date' => today()->addMonthNoOverflow()]));
+    User::factory()->create()->transactions()->create(array_replace($base, ['type' => 'income']));
+
+    $component = Livewire::actingAs($user)->test(HouseholdFinance::class, ['section' => $section])
+        ->call('nextPage')->set('transactionType', 'income');
+    expect($component->viewData('items')->currentPage())->toBe(1)
+        ->and($component->viewData('items')->pluck('id')->sort()->values()->all())->toBe([$pending->id, $received->id])
+        ->and($component->viewData('expense'))->toBe(16000)
+        ->and($component->viewData('income'))->toBe(2000);
+    $component->set('paymentStatus', 'settled');
+    expect($component->viewData('items')->pluck('id')->all())->toBe([$received->id]);
+    $component->set('search', 'pendente')->assertSee('Nenhum lançamento encontrado')
+        ->set('paymentStatus', 'pending');
+    expect($component->viewData('items')->pluck('id')->all())->toBe([$pending->id]);
+    $component->set('search', '')->set('transactionType', 'expense');
+    expect($component->viewData('items')->total())->toBe(16)
+        ->and($component->viewData('items')->every(fn ($item) => $item->type === 'expense'))->toBeTrue();
+    $component->set('paymentStatus', '')->set('transactionType', '');
+    expect($component->viewData('items')->total())->toBe(18);
+})->with(['home', 'transactions']);
+
 it('orders ordinary entries before installments and recurring entries by registration date', function () {
     $user = User::factory()->create();
     $ids = [];
