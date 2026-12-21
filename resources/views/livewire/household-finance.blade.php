@@ -53,6 +53,7 @@
                 </div>
             </section>
             <aside class="home-income"><x-expense-pie chart-id="income-distribution" title="Distribuição de receitas" description="Receitas do mês por categoria, recebidas e pendentes." :segments="$incomeSegments" /></aside>
+            <div class="home-expense-types"><x-expense-pie chart-id="expense-types" title="Gastos por tipo" description="Parcelas que vencem no mês, despesas recorrentes e compras avulsas · pagas e pendentes." :segments="$expenseTypeSegments" /></div>
         @endif
         <div class="home-transactions">
         @if($overdue)<p class="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ $overdue }} despesas vencidas aguardando pagamento.</p>@endif

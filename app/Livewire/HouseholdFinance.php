@@ -467,6 +467,7 @@ class HouseholdFinance extends Component
             'balanceDifference' => $income - $expense - $previousBalance,
             'incomeSegments' => $incomeSegments,
             'expenseCharts' => $this->section === 'home' ? $this->expenseCharts($items) : [],
+            'expenseTypeSegments' => $this->section === 'home' ? $this->expenseTypeSegments($items) : [],
             'reviewIssues' => $reviewIssues,
             'items' => $paginatedItems, 'accounts' => $user->accounts()->where('is_archived', false)->orderBy('name')->get(),
             'categories' => $user->categories()->where('type', $this->type)->where('is_archived', false)->orderBy('name')->get(), 'series' => $series,
@@ -476,6 +477,19 @@ class HouseholdFinance extends Component
             'overdue' => $items->where('type', 'expense')->where('status', 'pending')->filter(fn ($i) => $i->due_date->lt(today()))->count(),
             'monthLabel' => $start->locale('pt_BR')->translatedFormat('F Y'),
         ])->layout('layouts.app');
+    }
+
+    private function expenseTypeSegments(Collection $items): array
+    {
+        $expenses = $items->where('type', 'expense')->groupBy(fn ($item) => $item->series?->recurrence ?? 'one_time');
+
+        return collect([
+            ['key' => 'installment', 'label' => 'Parcelados', 'color' => '#80B8FF'],
+            ['key' => 'monthly', 'label' => 'Recorrentes', 'color' => '#FFAA83'],
+            ['key' => 'one_time', 'label' => 'Compras avulsas', 'color' => '#45E3C3'],
+        ])->map(fn (array $segment): array => $segment + [
+            'value' => $expenses->get($segment['key'], collect())->sum(fn ($item) => $this->decimalToCents($item->amount)),
+        ])->all();
     }
 
     private function expenseCharts(Collection $items): array
