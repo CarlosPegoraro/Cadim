@@ -27,6 +27,8 @@ class CategorySeeder extends Seeder
         ['name' => 'Compras', 'type' => 'expense', 'color' => 'pink'],
         ['name' => 'Lazer', 'type' => 'expense', 'color' => 'purple'],
         ['name' => 'Assinaturas', 'type' => 'expense', 'color' => 'slate'],
+        ['name' => 'Pet', 'type' => 'expense', 'color' => 'teal'],
+        ['name' => 'Trabalho', 'type' => 'expense', 'color' => 'indigo'],
         ['name' => 'Outros', 'type' => 'expense', 'color' => 'zinc'],
     ];
 

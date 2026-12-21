@@ -82,6 +82,29 @@ it('adds income defaults for existing users without duplicating or overwriting t
     expect($user->categories()->where('type', 'income')->count())->toBe(7);
 });
 
+it('adds pet and work expense categories for existing and new users without overwriting customizations', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $pet = $user->categories()->create(['name' => 'Pet', 'type' => 'expense', 'color' => 'pink', 'is_archived' => true]);
+    $income = $user->categories()->create(['name' => 'Trabalho', 'type' => 'income']);
+    $migration = require database_path('migrations/2026_12_21_000001_add_pet_and_work_expense_categories.php');
+    $migration->up();
+    $migration->up();
+    foreach ([$user, $other] as $owner) {
+        expect($owner->categories()->where('type', 'expense')->whereIn('name', ['Pet', 'Trabalho'])->count())->toBe(2);
+    }
+    expect($pet->fresh())->color->toBe('pink')->is_archived->toBeTrue()
+        ->and($income->fresh()->type)->toBe('income');
+
+    $new = User::factory()->create();
+    CategorySeeder::seedFor($new);
+    CategorySeeder::seedFor($new);
+    expect($new->categories()->where('type', 'expense')->whereIn('name', ['Pet', 'Trabalho'])->count())->toBe(2);
+    Livewire::actingAs($new)->test(HouseholdFinance::class)->call('newForm')
+        ->assertSee('Pet')->assertSee('Trabalho')
+        ->assertViewHas('categories', fn ($categories) => $categories->whereIn('name', ['Pet', 'Trabalho'])->count() === 2);
+});
+
 it('updates the recurring category for pending entries from today and newly generated months', function () {
     $user = User::factory()->create();
     $old = $user->categories()->create(['name' => 'Casa', 'type' => 'expense']);
