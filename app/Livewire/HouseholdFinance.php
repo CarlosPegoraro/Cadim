@@ -477,7 +477,7 @@ class HouseholdFinance extends Component
         });
         $income = $items->where('type', 'income')->sum(fn ($item) => $this->decimalToCents($item->amount));
         $expense = $items->where('type', 'expense')->sum(fn ($item) => $this->decimalToCents($item->amount));
-        $query = $user->transactionSeries()->withCount(['occurrences as paid_count' => fn ($q) => $q->where('status', 'settled'), 'occurrences as pending_count' => fn ($q) => $q->where('status', 'pending')])->withSum(['occurrences as remaining_amount' => fn ($q) => $q->where('status', 'pending')], 'amount')->latest();
+        $query = $user->transactionSeries()->with('category')->withCount(['occurrences as paid_count' => fn ($q) => $q->where('status', 'settled'), 'occurrences as pending_count' => fn ($q) => $q->where('status', 'pending')])->withSum(['occurrences as remaining_amount' => fn ($q) => $q->where('status', 'pending')], 'amount')->latest();
         if ($this->section === 'recurring') {
             $query->where('recurrence', 'monthly');
         }

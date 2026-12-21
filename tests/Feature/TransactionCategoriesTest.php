@@ -134,7 +134,8 @@ it('validates recurring categories and allows selecting a category after changin
         expect($series->fresh()->category_id)->toBe($food->id);
     }
     $component->set('type', 'income')->assertSet('categoryId', '')->assertHasNoErrors('categoryId')
-        ->assertSee('Salário')->assertDontSee('Alimentação')
+        ->assertSee('Salário')
+        ->assertViewHas('categories', fn ($categories) => $categories->pluck('id')->all() === [$salary->id])
         ->set('categoryId', (string) $salary->id)->call('saveFutureSeries')->assertHasNoErrors();
     expect($series->fresh())->type->toBe('income')->category_id->toBe($salary->id);
 });
