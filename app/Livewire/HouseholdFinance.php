@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -24,6 +25,10 @@ class HouseholdFinance extends Component
     public string $transactionType = '';
 
     public string $transactionCategory = '';
+
+    public string $sortBy = '';
+
+    public string $sortDirection = 'asc';
 
     public bool $onlyDuplicates = false;
 
@@ -108,6 +113,16 @@ class HouseholdFinance extends Component
     }
 
     public function updatedTransactionCategory(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedSortBy(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedSortDirection(): void
     {
         $this->resetPage();
     }
@@ -452,6 +467,18 @@ class HouseholdFinance extends Component
                 || str_contains(number_format((float) $item->amount, 2, ',', '.'), $amountSearch)
                 || str_contains(number_format((float) $item->amount, 2, ',', ''), $amountSearch);
         })->sort(function ($a, $b) use ($reviewIssues): int {
+            if (in_array($this->sortBy, ['description', 'due_date', 'purchase_date', 'amount'], true)) {
+                if ($this->sortBy === 'purchase_date' && ($a->purchase_date === null || $b->purchase_date === null)) {
+                    return (($a->purchase_date === null) <=> ($b->purchase_date === null)) ?: ($a->id <=> $b->id);
+                }
+                $comparison = match ($this->sortBy) {
+                    'description' => strnatcmp(Str::ascii(mb_strtolower($a->description)), Str::ascii(mb_strtolower($b->description))),
+                    'amount' => $this->decimalToCents($a->amount) <=> $this->decimalToCents($b->amount),
+                    default => $a->{$this->sortBy} <=> $b->{$this->sortBy},
+                };
+
+                return ($this->sortDirection === 'desc' ? -$comparison : $comparison) ?: ($a->id <=> $b->id);
+            }
             if ($this->onlyDuplicates) {
                 return strcmp($reviewIssues->get($a->id)['sortKey'], $reviewIssues->get($b->id)['sortKey']) ?: ($a->id <=> $b->id);
             }

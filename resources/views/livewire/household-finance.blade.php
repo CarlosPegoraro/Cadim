@@ -86,6 +86,22 @@
                         <option value="pending">Não pagos / não recebidos</option>
                     </select>
                 </label>
+                <label class="field min-w-0 sm:col-span-2">Ordenar por
+                    <select wire:model.live="sortBy" class="mt-1.5 w-full rounded-xl border-slate-200">
+                        <option value="">Ordem padrão</option>
+                        <option value="description">Ordem alfabética</option>
+                        <option value="due_date">Data de vencimento</option>
+                        <option value="purchase_date">Data de compra</option>
+                        <option value="amount">Valor</option>
+                    </select>
+                </label>
+                <label class="field min-w-0">Ordem
+                    <select wire:model.live="sortDirection" @disabled($sortBy === '') class="mt-1.5 w-full rounded-xl border-slate-200 disabled:opacity-60">
+                        <option value="asc">Crescente</option>
+                        <option value="desc">Decrescente</option>
+                    </select>
+                </label>
+                @if($sortBy === 'purchase_date')<p class="text-xs text-slate-500 sm:col-span-3">Lançamentos sem data de compra aparecem no final.</p>@endif
             </div>
             <div class="border-b border-slate-100 px-5 py-3">
                 <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
