@@ -26,6 +26,8 @@ class HouseholdFinance extends Component
 
     public string $transactionCategory = '';
 
+    public string $transactionRecurrence = '';
+
     public string $sortBy = '';
 
     public string $sortDirection = 'asc';
@@ -118,6 +120,11 @@ class HouseholdFinance extends Component
     }
 
     public function updatedSortBy(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedTransactionRecurrence(): void
     {
         $this->resetPage();
     }
@@ -439,6 +446,10 @@ class HouseholdFinance extends Component
         $reviewIssues = $review->issues($items);
         $search = trim($this->search);
         $filteredItems = $items->filter(function ($item) use ($search, $reviewIssues): bool {
+            if (in_array($this->transactionRecurrence, ['installment', 'monthly', 'one_time'], true)
+                && ($item->series?->recurrence ?? 'one_time') !== $this->transactionRecurrence) {
+                return false;
+            }
             if (in_array($this->transactionType, ['income', 'expense'], true) && $item->type !== $this->transactionType) {
                 return false;
             }

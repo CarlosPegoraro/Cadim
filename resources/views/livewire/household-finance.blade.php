@@ -86,7 +86,15 @@
                         <option value="pending">Não pagos / não recebidos</option>
                     </select>
                 </label>
-                <label class="field min-w-0 sm:col-span-2">Ordenar por
+                <label class="field min-w-0">Modalidade
+                    <select wire:model.live="transactionRecurrence" class="mt-1.5 w-full rounded-xl border-slate-200">
+                        <option value="">Todos</option>
+                        <option value="installment">Parcelados</option>
+                        <option value="monthly">Recorrentes</option>
+                        <option value="one_time">Avulsos</option>
+                    </select>
+                </label>
+                <label class="field min-w-0">Ordenar por
                     <select wire:model.live="sortBy" class="mt-1.5 w-full rounded-xl border-slate-200">
                         <option value="">Ordem padrão</option>
                         <option value="description">Ordem alfabética</option>
@@ -129,7 +137,7 @@
                             </div>
                         @endif
                     </article>
-                @empty <div class="px-5 py-14 text-center"><div class="text-3xl">☀</div><p class="mt-3 font-medium text-slate-700">{{ $onlyDuplicates ? 'Nenhuma duplicata ou parcela inválida encontrada' : (trim($search) !== '' || $paymentStatus !== '' || $transactionType !== '' || $transactionCategory !== '' ? 'Nenhum lançamento encontrado' : 'Seu mês está livre por enquanto') }}</p><p class="mt-1 text-sm text-slate-400">{{ $onlyDuplicates ? 'Confira o mês selecionado ou ajuste os demais filtros.' : (trim($search) !== '' || $paymentStatus !== '' || $transactionType !== '' || $transactionCategory !== '' ? 'Tente outro título, valor ou ajuste os filtros de tipo, categoria e pagamento.' : 'Adicione um lançamento ou crie uma conta recorrente.') }}</p></div> @endforelse
+                @empty <div class="px-5 py-14 text-center"><div class="text-3xl">☀</div><p class="mt-3 font-medium text-slate-700">{{ $onlyDuplicates ? 'Nenhuma duplicata ou parcela inválida encontrada' : (trim($search) !== '' || $paymentStatus !== '' || $transactionType !== '' || $transactionCategory !== '' || $transactionRecurrence !== '' ? 'Nenhum lançamento encontrado' : 'Seu mês está livre por enquanto') }}</p><p class="mt-1 text-sm text-slate-400">{{ $onlyDuplicates ? 'Confira o mês selecionado ou ajuste os demais filtros.' : (trim($search) !== '' || $paymentStatus !== '' || $transactionType !== '' || $transactionCategory !== '' || $transactionRecurrence !== '' ? 'Tente outro título, valor ou ajuste os filtros selecionados.' : 'Adicione um lançamento ou crie uma conta recorrente.') }}</p></div> @endforelse
             </div>
             @if($items->hasPages())
                 <nav aria-label="Paginação dos lançamentos do mês" class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">
